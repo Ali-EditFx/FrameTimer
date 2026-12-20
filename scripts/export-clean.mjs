@@ -17,7 +17,8 @@ const TEXT = /\.(ts|tsx|mts|mjs|js|json|html|css|md|py|txt|ps1|cmd|toml|nsh|svg)
 if (existsSync(out)) {
   // يمسح بس إذا هو نسخة سابقة من هالسكربت
   if (!existsSync(join(out, '.frametimer-clean'))) throw new Error(`${out} موجود ومو نسخة نظيفة سابقة. اختار مجلد ثاني.`);
-  for (const f of readdirSync(out)) if (f !== '.git') rmSync(join(out, f), { recursive: true, force: true });
+  // .git و node_modules يبقون حتى ما نعيد التنصيب كل مرة
+  for (const f of readdirSync(out)) if (f !== '.git' && f !== 'node_modules') rmSync(join(out, f), { recursive: true, force: true });
 }
 mkdirSync(out, { recursive: true });
 
@@ -49,7 +50,7 @@ const bad = [];
 const walk = (d) => {
   for (const f of readdirSync(d)) {
     const p = join(d, f);
-    if (f === '.git' || f === 'export-clean.mjs') continue;
+    if (f === '.git' || f === 'node_modules' || f === 'export-clean.mjs') continue;
     if (statSync(p).isDirectory()) walk(p);
     else if (TEXT.test(f) && statSync(p).size < 5_000_000) {
       const s = readFileSync(p, 'utf8');
