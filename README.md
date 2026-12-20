@@ -27,8 +27,8 @@ A focus timer, task list and reward system for video editors, freelancers and st
 | | الحجم | يناسب |
 |---|---|---|
 | خفيف | ~2.7 GB | أغلب الحاسبات (8 GB رام) |
-| متوسط | ~5 GB | كرت شاشة 6 GB+ |
-| قوي | ~4.6 GB | كرت شاشة 8 GB+ |
+| متوسط | ~4.6 GB | كرت شاشة 6 GB+ |
+| قوي | ~4.7 GB | كرت شاشة 8 GB+ |
 
 ## التشغيل من الكود · Build from source
 
