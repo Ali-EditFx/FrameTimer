@@ -1,4 +1,4 @@
-/** الموديلات المعروضة للتنزيل. كلها Apache-2.0 وتحت 5 جيجا. الأرقام من فحص scripts/ai-eval.mts. */
+/** الموديلات المعروضة للتنزيل، كلها تحت 5 جيجا. فحص scripts/ai-eval.mts (12 حالة باللهجة، 2026-12-21): Qwen 4B ‏10، Qwen 9B ‏10، Gemma E4B ‏6، Gemma E2B ‏4 (مستبعد). */
 
 export interface AiModel {
   id: string;
@@ -37,7 +37,7 @@ export const AI_MODELS: AiModel[] = [
     id: 'medium',
     name: 'Gemma 4 E4B',
     tier: k('متوسط'),
-    about: k('من كوكل. عربيته أحلى وترتيبه لليوم أدق.'),
+    about: k('من كوكل. بفحصنا فهمه للهجة وأوامر البرنامج أضعف من الخفيف.'),
     by: 'Google',
     file: 'gemma-4-E4B-it-Q4_0.gguf',
     url: hf('ggml-org/gemma-4-E4B-it-GGUF', 'gemma-4-E4B-it-Q4_0.gguf'),
@@ -49,7 +49,7 @@ export const AI_MODELS: AiModel[] = [
     id: 'strong',
     name: 'Qwen3.5 9B',
     tier: k('قوي'),
-    about: k('الأذكى بالفهم والتخطيط الطويل. يريد كرت شاشة زين.'),
+    about: k('أذكى بالشرح والتخطيط الطويل. يريد كرت شاشة زين.'),
     by: 'Alibaba',
     file: 'Qwen3.5-9B-Q3_K_M.gguf',
     url: hf('unsloth/Qwen3.5-9B-GGUF', 'Qwen3.5-9B-Q3_K_M.gguf'),

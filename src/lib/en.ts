@@ -2164,4 +2164,6 @@ export const EN: Record<string, string> = {
   "ماكو أعطال مسجلة. زين!": "No crashes recorded. Good!",
   "ماكو عنوان للبلاغات بهالنسخة": "This build has no address for reports",
   "قرب وقت نومك وما بقى وقت للشغل اليوم. الخطة الجاية باچر.": "Your bedtime is close and there is no time left for work today. Plan again tomorrow.",
+  "من كوكل. بفحصنا فهمه للهجة وأوامر البرنامج أضعف من الخفيف.": "By Google. In our tests it was weaker at the dialect and app commands than the light one.",
+  "أذكى بالشرح والتخطيط الطويل. يريد كرت شاشة زين.": "Better at explaining and long planning. Needs a good graphics card.",
 };

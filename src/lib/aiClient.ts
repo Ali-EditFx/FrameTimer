@@ -20,6 +20,9 @@ type ApiMsg =
   | { role: 'system' | 'user' | 'assistant'; content: string | Json[]; tool_calls?: Json[] }
   | { role: 'tool'; tool_call_id: string; content: string };
 
+/** رد يدّعي إنه غيّر شي بالبرنامج (حفظ، سجّل، ضاف…) */
+export const claimsAction = (text: string): boolean => /(^|[\s«"])(تم|سجلت|سجّلت|حفظت|ضفت|أضفت|ضفتلك|شغلت|شغّلت|طفيت|بدلت|غيرت|غيّرت|حدثت|حدّثت|رتبت|خليت)(?=[\s،.!:]|$)|\b(I (have )?(saved|added|logged|updated|started|set|changed)|done)\b/i.test(text);
+
 export function systemPrompt(thread: Thread): string {
   const { folders } = useAssistantStore.getState();
   return [
@@ -178,9 +181,19 @@ export async function sendChat(thread: Thread, text: string, images: string[] = 
     });
 
     let currentId = replyId;
+    let usedTool = false;
+    let nudged = false;
     for (let round = 0; round < MAX_ROUNDS; round++) {
       const { text: out, calls } = await stream(url, messages, (t) => useAssistantStore.getState().patch(thread, currentId, { text: t }), controller.signal);
+      // الموديل يكول «سويت» بدون ما يستعمل أداة ⇒ نرجعه مرة وحدة يسويها صدك
+      if (!calls.length && !usedTool && !nudged && claimsAction(out)) {
+        nudged = true;
+        messages.push({ role: 'assistant', content: out }, { role: 'user', content: '[system] You said you did it, but you called no tool, so nothing changed in the app. Call the right tool now, or say plainly that you cannot.' });
+        useAssistantStore.getState().patch(thread, currentId, { text: '' });
+        continue;
+      }
       if (!calls.length) break;
+      usedTool = true;
       messages.push({ role: 'assistant', content: out, tool_calls: calls.map((c) => ({ id: c.id, type: 'function', function: c.function })) });
       const images: string[] = [];
       for (const c of calls) {

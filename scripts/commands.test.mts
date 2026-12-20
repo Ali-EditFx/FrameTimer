@@ -28,3 +28,14 @@ assert.equal(parseDate('5/1', now), '2027-01-05');
 assert.equal(parseDate('31/2', now), null);
 assert.equal(toPlainArabic('شلون الشلوني'), 'كيف الشلوني');
 console.log('commands ok');
+
+// ادعاء فعل بدون أداة ينكشف، والكلام العادي لا
+{
+  const { claimsAction } = await load(`export { claimsAction } from '@/lib/aiClient';`);
+  assert.ok(claimsAction('تم حفظ معلوماتك: وزنك 82'));
+  assert.ok(claimsAction('سجلت 500 مل مي'));
+  assert.ok(claimsAction('I saved your profile.'));
+  assert.ok(!claimsAction('الـ jump cut يقص نفس اللقطة'));
+  assert.ok(!claimsAction('مشروعك النشط تحدي الطبخ وباقي 5 مهام'));
+  console.log('claims ok');
+}
