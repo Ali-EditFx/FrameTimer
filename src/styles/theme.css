@@ -1,0 +1,688 @@
+/*
+ * FrameTimer — نظام التصميم الأساسي
+ * داكن احترافي بروح Adobe After Effects / Premiere Pro.
+ * زجاج نظيف (blur 14px + حدود 8%)، بدون نيون أو توهج.
+ * كل الألوان تأتي من المتغيرات؛ السكينات تعيد تعريفها في skins.css.
+ */
+
+@import 'tailwindcss';
+
+/* ربط متغيرات السكين بأدوات Tailwind (bg-surface, text-muted, border-line ...) */
+@theme inline {
+  --font-sans: var(--ft-font-ui);
+  --font-mono: var(--ft-font-mono);
+
+  --color-app: var(--ft-bg-app);
+  --color-panel: var(--ft-bg-panel);
+  --color-surface: var(--ft-bg-surface);
+  --color-elevated: var(--ft-bg-elevated);
+  --color-hover: var(--ft-bg-hover);
+  --color-well: var(--ft-bg-well);
+  --color-line: var(--ft-border);
+  --color-line-strong: var(--ft-border-strong);
+
+  --color-fg: var(--ft-text);
+  --color-muted: var(--ft-text-muted);
+  --color-faint: var(--ft-text-faint);
+
+  --color-accent: var(--ft-accent);
+  --color-accent-soft: var(--ft-accent-soft);
+  --color-accent-fg: var(--ft-accent-fg);
+  --color-ok: var(--ft-success);
+  --color-warn: var(--ft-warning);
+  --color-danger: var(--ft-danger);
+
+  --color-ae: var(--ft-brand-ae);
+  --color-pr: var(--ft-brand-pr);
+  --color-dv: var(--ft-brand-dv);
+  --color-cc: var(--ft-brand-cc);
+
+  --radius-card: var(--ft-radius-card);
+  --radius-ctl: var(--ft-radius-control);
+}
+
+:root {
+  /* الخطوط */
+  --ft-font-ui: 'IBM Plex Sans Arabic', 'Cairo', 'Segoe UI', system-ui, sans-serif;
+  --ft-font-mono: 'JetBrains Mono', 'Cascadia Mono', Consolas, ui-monospace, monospace;
+
+  /* الأبعاد */
+  --ft-radius-card: 16px;
+  --ft-radius-control: 10px;
+  --ft-titlebar-h: 56px;
+  --ft-glass-blur: 14px;
+
+  /* الحركة */
+  --ft-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --ft-dur-fast: 120ms;
+  --ft-dur: 200ms;
+
+  /* ألوان البرامج (ثابتة لكل السكينات، مطفية قليلاً) */
+  --ft-brand-ae: #9b8cff;
+  --ft-brand-pr: #a38bff;
+  --ft-brand-dv: #e2a750;
+  --ft-brand-cc: #d6d6d6;
+
+  /* حالة */
+  --ft-success: #5fb98a;
+  --ft-warning: #d9a54a;
+  --ft-danger: #d86a62;
+
+  /* القيم الافتراضية = Adobe Charcoal (تُعاد في skins.css) */
+  --ft-bg-app: #1d1d1f;
+  --ft-bg-panel: rgba(38, 38, 40, 0.72);
+  --ft-bg-surface: rgba(255, 255, 255, 0.035);
+  --ft-bg-elevated: #2a2a2d;
+  --ft-bg-hover: rgba(255, 255, 255, 0.06);
+  --ft-bg-well: rgba(0, 0, 0, 0.24);
+  --ft-border: rgba(255, 255, 255, 0.08);
+  --ft-border-strong: rgba(255, 255, 255, 0.14);
+  --ft-text: #e6e6e6;
+  --ft-text-muted: #a1a1a6;
+  --ft-text-faint: #6e6e73;
+  --ft-accent: #2d8ceb;
+  --ft-accent-soft: rgba(45, 140, 235, 0.14);
+  --ft-accent-fg: #ffffff;
+  --ft-shadow: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 8px 24px rgba(0, 0, 0, 0.35);
+  --ft-app-gradient: radial-gradient(1200px 600px at 85% -10%, rgba(255, 255, 255, 0.035), transparent 60%);
+
+  color-scheme: dark;
+}
+
+/* ============================================================
+ * الأساس
+ * ============================================================ */
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--ft-bg-app);
+  background-image: var(--ft-app-gradient);
+  color: var(--ft-text);
+  font-family: var(--ft-font-ui);
+  font-size: 14px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+  user-select: none;
+}
+
+/* النافذة المصغرة: خلفية شفافة تماماً (نافذة Electron transparent) */
+html.ft-transparent,
+html.ft-transparent body {
+  background: transparent !important;
+  background-image: none !important;
+}
+
+input,
+textarea,
+[contenteditable='true'] {
+  user-select: text;
+}
+
+::selection {
+  background: var(--ft-accent-soft);
+}
+
+:focus-visible {
+  outline: 1px solid var(--ft-accent);
+  outline-offset: 2px;
+}
+
+/* شريط تمرير رفيع بأسلوب Adobe */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--ft-border-strong);
+  border-radius: 8px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--ft-text-faint);
+}
+
+/* ============================================================
+ * مكونات أساسية قابلة لإعادة الاستخدام
+ * ============================================================ */
+
+@layer components {
+  /* بطاقة زجاجية نظيفة */
+  .ft-glass {
+    background: var(--ft-bg-panel);
+    backdrop-filter: blur(var(--ft-glass-blur)) saturate(115%);
+    -webkit-backdrop-filter: blur(var(--ft-glass-blur)) saturate(115%);
+    border: 1px solid var(--ft-border);
+    border-radius: var(--ft-radius-card);
+    box-shadow: var(--ft-shadow);
+  }
+
+  /* سطح داخلي أخف داخل البطاقة */
+  .ft-inset {
+    background: var(--ft-bg-surface);
+    border: 1px solid var(--ft-border);
+    border-radius: var(--ft-radius-control);
+  }
+
+  /* عنوان قسم صغير بأسلوب لوحات Adobe */
+  .ft-section-title {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ft-text-muted);
+  }
+
+  /* أزرار */
+  .ft-btn {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    height: 36px;
+    padding: 0 0.95rem;
+    border-radius: var(--ft-radius-control);
+    border: 1px solid var(--ft-border);
+    background: var(--ft-bg-surface);
+    color: var(--ft-text);
+    font-size: 13px;
+    font-weight: 500;
+    white-space: nowrap;
+    transition:
+      background var(--ft-dur-fast) var(--ft-ease),
+      border-color var(--ft-dur-fast) var(--ft-ease),
+      color var(--ft-dur-fast) var(--ft-ease);
+    cursor: default;
+  }
+  .ft-btn:hover {
+    background: var(--ft-bg-hover);
+    border-color: var(--ft-border-strong);
+  }
+  .ft-btn:active {
+    transform: translateY(0.5px);
+  }
+  .ft-btn:disabled {
+    opacity: 0.45;
+    pointer-events: none;
+  }
+
+  .ft-btn-primary {
+    background: var(--ft-accent);
+    border-color: transparent;
+    color: var(--ft-accent-fg);
+  }
+  .ft-btn-primary:hover {
+    background: color-mix(in srgb, var(--ft-accent) 88%, white);
+    border-color: transparent;
+  }
+
+  .ft-btn-ghost {
+    background: transparent;
+    border-color: transparent;
+  }
+  .ft-btn-ghost:hover {
+    background: var(--ft-bg-hover);
+    border-color: transparent;
+  }
+
+  .ft-btn-danger {
+    color: var(--ft-danger);
+  }
+
+  .ft-icon-btn {
+    width: 36px;
+    padding: 0;
+  }
+
+  /* حقل إدخال */
+  .ft-input {
+    height: 36px;
+    width: 100%;
+    padding: 0 0.65rem;
+    border-radius: var(--ft-radius-control);
+    border: 1px solid var(--ft-border);
+    background: var(--ft-bg-well);
+    color: var(--ft-text);
+    font-size: 13px;
+    outline: none;
+    transition: border-color var(--ft-dur-fast) var(--ft-ease);
+  }
+  .ft-input:focus {
+    border-color: var(--ft-accent);
+  }
+  .ft-input::placeholder {
+    color: var(--ft-text-faint);
+  }
+
+  /* شارة صغيرة */
+  .ft-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    height: 24px;
+    padding: 0 0.55rem;
+    border-radius: 999px;
+    border: 1px solid var(--ft-border);
+    background: var(--ft-bg-surface);
+    color: var(--ft-text-muted);
+    font-size: 12px;
+    white-space: nowrap;
+  }
+
+  /* تبويبات مقسّمة (Segmented) */
+  .ft-segmented {
+    display: flex;
+    padding: 3px;
+    gap: 3px;
+    border-radius: var(--ft-radius-control);
+    background: var(--ft-bg-well);
+    border: 1px solid var(--ft-border);
+  }
+  .ft-segmented > button {
+    flex: 1;
+    height: 28px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    border-radius: 7px;
+    font-size: 13px;
+    color: var(--ft-text-muted);
+    transition: background var(--ft-dur-fast) var(--ft-ease), color var(--ft-dur-fast) var(--ft-ease);
+  }
+  .ft-segmented > button:hover {
+    color: var(--ft-text);
+  }
+  .ft-segmented > button[data-active='true'] {
+    background: var(--ft-bg-elevated);
+    color: var(--ft-text);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+  }
+
+  /* أرقام المؤقت */
+  .ft-mono {
+    font-family: var(--ft-font-mono);
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: 'tnum' 1, 'zero' 1;
+    letter-spacing: 0.01em;
+  }
+
+  /* شريط تمرير المستوى (Slider) — رفيع بأسلوب لوحات Adobe.
+   * --fill تُضبط من React. في RTL تزيد القيمة نحو اليسار ⇒ التعبئة تبدأ من اليمين. */
+  .ft-range {
+    --fill: 50%;
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 14px;
+    background: transparent;
+    cursor: default;
+  }
+  .ft-range::-webkit-slider-runnable-track {
+    height: 3px;
+    border-radius: 3px;
+    background: linear-gradient(to left, var(--ft-accent) var(--fill), var(--ft-border-strong) var(--fill));
+  }
+  [dir='ltr'] .ft-range::-webkit-slider-runnable-track,
+  .ft-range[dir='ltr']::-webkit-slider-runnable-track {
+    background: linear-gradient(to right, var(--ft-accent) var(--fill), var(--ft-border-strong) var(--fill));
+  }
+  .ft-range[data-off='true']::-webkit-slider-runnable-track {
+    background: linear-gradient(to left, var(--ft-text-faint) var(--fill), var(--ft-border) var(--fill));
+  }
+  [dir='ltr'] .ft-range[data-off='true']::-webkit-slider-runnable-track {
+    background: linear-gradient(to right, var(--ft-text-faint) var(--fill), var(--ft-border) var(--fill));
+  }
+  .ft-range::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 12px;
+    height: 12px;
+    margin-top: -4.5px;
+    border-radius: 50%;
+    background: var(--ft-text);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+    transition: transform var(--ft-dur-fast) var(--ft-ease);
+  }
+  .ft-range:hover::-webkit-slider-thumb {
+    transform: scale(1.15);
+  }
+  .ft-range:focus-visible {
+    outline: none;
+  }
+  .ft-range:focus-visible::-webkit-slider-thumb {
+    outline: 1px solid var(--ft-accent);
+    outline-offset: 2px;
+  }
+
+  /* مؤشر «يعمل الآن» للقنوات الصوتية (تحويلات GPU فقط) */
+  .ft-eq {
+    display: inline-flex;
+    align-items: flex-end;
+    gap: 2px;
+    height: 10px;
+  }
+  .ft-eq > span {
+    width: 2px;
+    height: 100%;
+    border-radius: 1px;
+    background: var(--ft-accent);
+    transform-origin: bottom;
+    animation: ft-eq 1.1s ease-in-out infinite;
+  }
+  .ft-eq > span:nth-child(2) {
+    animation-duration: 0.85s;
+    animation-delay: -0.4s;
+  }
+  .ft-eq > span:nth-child(3) {
+    animation-duration: 1.3s;
+    animation-delay: -0.7s;
+  }
+
+  /* placeholder للمكونات القادمة */
+  .ft-placeholder {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    text-align: center;
+    padding: 1.25rem;
+    border: 1px dashed var(--ft-border-strong);
+    border-radius: var(--ft-radius-control);
+    color: var(--ft-text-faint);
+    font-size: 12.5px;
+  }
+}
+
+/* ============================================================
+ * شريط العنوان (frameless)
+ * ============================================================ */
+
+.ft-drag {
+  -webkit-app-region: drag;
+}
+.ft-no-drag {
+  -webkit-app-region: no-drag;
+}
+
+.ft-titlebar {
+  height: var(--ft-titlebar-h);
+  /* backdrop-filter يصنع سياق تكديس: نرفع الشريط حتى تظهر قوائمه المنسدلة فوق المحتوى (وتحت النوافذ المنبثقة z-50) */
+  position: relative;
+  z-index: 45;
+  border-bottom: 1px solid var(--ft-border);
+  background: color-mix(in srgb, var(--ft-bg-app) 82%, transparent);
+  backdrop-filter: blur(var(--ft-glass-blur));
+}
+
+/* أزرار التحكم بالنافذة بأسلوب Windows 11 */
+.ft-winctl {
+  width: 46px;
+  height: var(--ft-titlebar-h);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ft-text-muted);
+  transition: background var(--ft-dur-fast) var(--ft-ease), color var(--ft-dur-fast) var(--ft-ease);
+}
+.ft-winctl:hover {
+  background: var(--ft-bg-hover);
+  color: var(--ft-text);
+}
+.ft-winctl[data-kind='close']:hover {
+  background: #c42b1c;
+  color: #fff;
+}
+
+@keyframes ft-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes ft-eq {
+  0%,
+  100% {
+    transform: scaleY(0.3);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+/* ============================================================
+ * الصفحات
+ * ============================================================ */
+
+.ft-page {
+  animation: ft-fade-in var(--ft-dur) var(--ft-ease);
+}
+
+/* أيقونة اتجاهية: مرسومة لليسار، تنقلب بالإنجليزي */
+[dir='rtl'] .ft-rtl-flip,
+[dir='ltr'] .ft-flip {
+  transform: scaleX(-1);
+}
+
+/* تايملاين اليوم: مقاطع الجلسات */
+.ft-clip {
+  position: absolute;
+  inset-block: 0;
+  overflow: hidden;
+  border-radius: 5px;
+  font-size: 11.5px;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  padding-inline: 7px;
+  white-space: nowrap;
+}
+
+/* الورقة ← كتابة */
+@keyframes ft-scan {
+  from {
+    top: 0;
+  }
+  to {
+    top: 100%;
+  }
+}
+.ft-scan {
+  position: absolute;
+  inset-inline: 0;
+  height: 64px;
+  transform: translateY(-100%);
+  border-bottom: 2px solid var(--ft-accent);
+  background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--ft-accent) 30%, transparent));
+  animation: ft-scan 2.6s ease-in-out infinite alternate;
+}
+@keyframes ft-ink {
+  from {
+    clip-path: inset(0 0 0 100%);
+    opacity: 0.2;
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+    opacity: 1;
+  }
+}
+@keyframes ft-ink-ltr {
+  from {
+    clip-path: inset(0 100% 0 0);
+    opacity: 0.2;
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+    opacity: 1;
+  }
+}
+.ft-ink {
+  animation: ft-ink 620ms var(--ft-ease) both;
+}
+[dir='ltr'] .ft-ink {
+  animation-name: ft-ink-ltr;
+}
+
+/* ============================================================
+ * الحركة: تحويل وشفافية بس (كرت الشاشة يرسمها)، وتنطفي من الإعدادات
+ * ============================================================ */
+.ft-side {
+  width: 60px;
+  transition: width 220ms var(--ft-ease);
+}
+.ft-side[data-open='true'] {
+  width: 196px;
+}
+@keyframes ft-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+  }
+}
+.ft-stagger > * {
+  animation: ft-rise 420ms var(--ft-ease) backwards;
+}
+.ft-stagger > :nth-child(2) { animation-delay: 45ms; }
+.ft-stagger > :nth-child(3) { animation-delay: 90ms; }
+.ft-stagger > :nth-child(4) { animation-delay: 135ms; }
+.ft-stagger > :nth-child(5) { animation-delay: 180ms; }
+.ft-stagger > :nth-child(6) { animation-delay: 225ms; }
+.ft-stagger > :nth-child(7) { animation-delay: 270ms; }
+.ft-stagger > :nth-child(n + 8) { animation-delay: 310ms; }
+@keyframes ft-grow {
+  from {
+    transform: scaleY(0);
+  }
+}
+.ft-grow {
+  transform-origin: bottom;
+  animation: ft-grow 620ms var(--ft-ease) backwards;
+}
+@keyframes ft-pop {
+  from {
+    opacity: 0.4;
+    transform: scale(0.86);
+  }
+}
+.ft-pop {
+  animation: ft-pop 240ms cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+.ft-check {
+  transition: transform 160ms var(--ft-ease), background 160ms, border-color 160ms;
+}
+.ft-check:active,
+.ft-tap:active {
+  transform: scale(0.93);
+}
+.ft-check[aria-checked='true'] > svg {
+  animation: ft-pop 260ms cubic-bezier(0.3, 1.7, 0.5, 1);
+}
+.ft-tap {
+  transition: transform 120ms var(--ft-ease);
+}
+.ft-lift {
+  transition: transform 220ms var(--ft-ease), border-color 220ms;
+}
+.ft-lift:hover {
+  transform: translateY(-2px);
+  border-color: var(--ft-border-strong);
+}
+@keyframes ft-wave {
+  to {
+    background-position-x: 120px;
+  }
+}
+.ft-water {
+  background: linear-gradient(#5aa9e6, #3d7fc0);
+  transition: height 700ms var(--ft-ease);
+}
+.ft-water::before {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  top: -7px;
+  height: 9px;
+  background: radial-gradient(circle at 30px -5px, transparent 13px, #5aa9e6 14px) 0 0 / 60px 9px repeat-x;
+  animation: ft-wave 4s linear infinite;
+}
+.ft-progress {
+  appearance: none;
+  width: 100%;
+  height: 6px;
+  border-radius: 6px;
+  overflow: hidden;
+}
+.ft-progress::-webkit-progress-bar {
+  background: var(--ft-bg-hover);
+}
+.ft-progress::-webkit-progress-value {
+  background: var(--ft-accent);
+  border-radius: 6px;
+  transition: width 500ms linear;
+}
+.ft-page {
+  animation-duration: 300ms;
+}
+
+[data-motion='calm'] * {
+  animation-delay: 0ms !important;
+}
+[data-motion='calm'] .ft-stagger > *,
+[data-motion='calm'] .ft-lift:hover,
+[data-motion='calm'] .ft-water::before {
+  animation: none;
+  transform: none;
+}
+[data-motion='off'] *,
+[data-motion='off'] *::before {
+  transition-duration: 0ms !important;
+  animation-duration: 0ms !important;
+  animation-delay: 0ms !important;
+}
+
+/* واجهة مرصوصة */
+[data-compact='true'] .ft-page {
+  gap: 10px;
+  padding: 10px;
+}
+[data-compact='true'] .ft-glass.p-4,
+[data-compact='true'] .ft-glass.p-5 {
+  padding: 11px;
+}
+[data-compact='true'] .ft-btn,
+[data-compact='true'] .ft-input:not(textarea) {
+  height: 32px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition-duration: 0ms !important;
+    animation-duration: 0ms !important;
+  }
+}
+
+/* نص الأدعية والآيات: خط ويندوز يدعم رموز المصحف */
+.ft-scripture {
+  font-family: 'Sakkal Majalla', 'Traditional Arabic', 'Segoe UI', serif;
+  font-size: 23px;
+  line-height: 1.9;
+}
+
+/* dir="auto" بحقل فاضي يرجع يسار ⇒ النص الرمادي العربي تتخربط علاماته */
+[dir='rtl'] [dir='auto']:placeholder-shown {
+  direction: rtl;
+}

@@ -1,0 +1,15 @@
+# companion_hub — خادم فريم تايمر المحلي (Python 3.11 – 3.14)
+# التثبيت:  py -m venv .venv  ثم  .venv\Scripts\python -m pip install -r requirements.txt
+fastapi>=0.115
+uvicorn[standard]>=0.30
+python-multipart>=0.0.9
+faster-whisper>=1.1.0
+pydantic>=2.7
+websockets>=12.0
+
+# اختياري: ترتيب المهام عبر Claude فقط إذا أدخلت مفتاح API في إعدادات البرنامج
+anthropic>=0.70
+
+# لكرت NVIDIA (CUDA) — مكتبات cuBLAS و cuDNN بدون تثبيت CUDA Toolkit كامل.
+# ثبّتها بأمر منفصل (حجمها كبير): راجع README_RUN.md
+#   .venv\Scripts\python -m pip install nvidia-cublas-cu12 nvidia-cudnn-cu12==9.*

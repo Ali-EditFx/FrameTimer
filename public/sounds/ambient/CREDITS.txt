@@ -1,0 +1,18 @@
+FrameTimer — ambient sound sources
+==================================
+
+All loops were trimmed, made seamless (equal-power crossfade), loudness-matched to -26 LUFS
+and encoded to Opus. Original recordings:
+
+rain.ogg    "Rain on Puddle" (#1290)                — Joseph SARDIN, BigSoundBank.com — CC0
+ocean.ogg   "Small Waves Facing the Ocean" (#1046)  — Joseph SARDIN, BigSoundBank.com — CC0
+stream.ogg  "Small Stream" (#0823)                  — Joseph SARDIN, BigSoundBank.com — CC0
+forest.ogg  "Forest: On the Edge" (#0905)           — Joseph SARDIN, BigSoundBank.com — CC0
+wind.ogg    "Wind in the Trees" (#0904)             — Joseph SARDIN, BigSoundBank.com — CC0
+cafe.ogg    "Coffee Shop at the Capucins" (#2561)   — Joseph SARDIN, BigSoundBank.com — CC0
+fire.ogg    "Campfire sound ambience"               — Glaneur de sons (freesound.org), via Wikimedia Commons
+                                                      — CC BY 3.0 https://creativecommons.org/licenses/by/3.0/
+            + low warmth layer from "Wood stove 'devil'" (#0217) — Joseph SARDIN, BigSoundBank.com — CC0
+
+https://bigsoundbank.com/licenses.html
+https://commons.wikimedia.org/wiki/File:Campfire_sound_ambience.ogg

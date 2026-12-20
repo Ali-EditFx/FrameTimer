@@ -1,0 +1,17 @@
+node_modules
+dist
+dist-electron
+release
+*.log
+.DS_Store
+companion_hub/__pycache__
+companion_hub/uploads
+ai/models
+ai/bin
+companion_hub/.phone_token
+companion_hub/.desktop_key
+build/pack
+companion_hub/.venv
+companion_hub/models
+public/games/*
+!public/games/.gitkeep

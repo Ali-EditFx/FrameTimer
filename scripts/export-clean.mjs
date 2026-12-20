@@ -1,0 +1,64 @@
+// ينسخ نسخة مفتوحة المصدر نظيفة: بدون بياناتك، صورك، موديلات، نسخ احتياطية، أو تلميحاتك الخاصة.
+// الاستعمال: node scripts/export-clean.mjs [المجلد]   (الافتراضي: ../FrameTimer-OpenSource)
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { join, relative, resolve, sep } from 'node:path';
+
+const root = resolve('.');
+const out = resolve(process.argv[2] ?? join(root, '..', 'FrameTimer-OpenSource'));
+if (out.startsWith(root + sep)) throw new Error('المجلد لازم يكون برة المشروع');
+
+const TAKE = ['src', 'electron', 'scripts', 'public', 'companion_hub', 'build', 'docs', 'tools', 'index.html', 'package.json', 'package-lock.json', 'tsconfig.json', 'tsconfig.node.json', 'vite.config.mts', '.gitignore', 'LICENSE', 'README.md', 'PRIVACY.md', 'FrameTimer.cmd'];
+// مسارات نسبية (بـ /) ما تنسخ أبداً
+const SKIP = [/^build\/pack(\/|$)/, /^public\/games\/./, /^companion_hub\/(\.venv|uploads|models|__pycache__|build|dist)(\/|$)/, /^companion_hub\/\.(phone_token|desktop_key)$/, /(^|\/)node_modules(\/|$)/, /\.log$/, /\.spec$/];
+// ما ينطبع بأي ملف نصي بالنسخة النظيفة
+const FORBIDDEN = [/فالكون/, /falcon/i, /\bgta ?(vi|6)\b/i, /Ali\.Editor/, /@gmail\.com/i, /larp-launcher/i, /Rw9|Kiileerrz|dralii|Rocket League/i];
+const TEXT = /\.(ts|tsx|mts|mjs|js|json|html|css|md|py|txt|ps1|cmd|toml|nsh|svg)$/i;
+
+if (existsSync(out)) {
+  // يمسح بس إذا هو نسخة سابقة من هالسكربت
+  if (!existsSync(join(out, '.frametimer-clean'))) throw new Error(`${out} موجود ومو نسخة نظيفة سابقة. اختار مجلد ثاني.`);
+  for (const f of readdirSync(out)) if (f !== '.git') rmSync(join(out, f), { recursive: true, force: true });
+}
+mkdirSync(out, { recursive: true });
+
+const rel = (p) => relative(root, p).split(sep).join('/');
+for (const name of TAKE) {
+  const from = join(root, name);
+  if (!existsSync(from)) continue;
+  cpSync(from, join(out, name), { recursive: true, filter: (src) => !SKIP.some((re) => re.test(rel(src))) });
+}
+mkdirSync(join(out, 'public', 'games'), { recursive: true });
+writeFileSync(join(out, 'public', 'games', '.gitkeep'), '');
+writeFileSync(join(out, '.frametimer-clean'), 'made by scripts/export-clean.mjs\n');
+
+// package.json: بدون ملفاتك الخاصة، وباسم صاحب الحقوق
+const pkgFile = join(out, 'package.json');
+const pkg = JSON.parse(readFileSync(pkgFile, 'utf8'));
+pkg.author = 'Ali Faris';
+pkg.license = 'MIT';
+delete pkg.private;
+pkg.build.extraResources = pkg.build.extraResources.filter((r) => !String(r.from).includes('personal'));
+writeFileSync(pkgFile, JSON.stringify(pkg, null, 2) + '\n');
+
+// .gitignore: مجلدات ما تنرفع
+const gi = join(out, '.gitignore');
+writeFileSync(gi, readFileSync(gi, 'utf8').trimEnd() + '\nbuild/pack\ncompanion_hub/.venv\ncompanion_hub/models\npublic/games/*\n!public/games/.gitkeep\n');
+
+// فحص أخير
+const bad = [];
+const walk = (d) => {
+  for (const f of readdirSync(d)) {
+    const p = join(d, f);
+    if (f === '.git' || f === 'export-clean.mjs') continue;
+    if (statSync(p).isDirectory()) walk(p);
+    else if (TEXT.test(f) && statSync(p).size < 5_000_000) {
+      const s = readFileSync(p, 'utf8');
+      for (const re of FORBIDDEN) if (re.test(s)) bad.push(`${relative(out, p)}: ${re}`);
+    }
+  }
+};
+walk(out);
+if (bad.length) {
+  console.error('لكيت أشياء شخصية بالنسخة النظيفة:\n' + bad.join('\n'));
+  process.exitCode = 1;
+} else console.log(`النسخة النظيفة جاهزة: ${out}`);

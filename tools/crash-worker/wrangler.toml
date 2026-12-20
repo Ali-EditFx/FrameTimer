@@ -1,0 +1,7 @@
+name = "frametimer-crash"
+main = "worker.js"
+compatibility_date = "2026-01-01"
+
+[vars]
+# غيّره لمستودعك
+REPO = "owner/FrameTimer"

@@ -1,0 +1,29 @@
+MIT License
+
+Copyright (c) 2026 Ali Faris (علي فارس)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+---
+
+Third-party content shipped with the app keeps its own terms:
+- Quran text (src/data/quran.json): from the quran-json package v3.1.2 (https://github.com/risan/quran-json), text unchanged; see its licence.
+- Adhkar (src/data/adhkar.json): from https://github.com/rn0x/Adhkar-json, text unchanged; see its licence.
+- Recitations are streamed or downloaded from mp3quran.net, not bundled.
+- AI models are downloaded by the user from Hugging Face, each under its own licence (Apache-2.0 / Gemma terms).

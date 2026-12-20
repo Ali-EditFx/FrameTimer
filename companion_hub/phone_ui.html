@@ -1,0 +1,1050 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1a1210">
+<meta name="referrer" content="no-referrer">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="FrameTimer">
+<link rel="apple-touch-icon" href="/phone/icon.png">
+<title>فريم تايمر — الهاتف</title>
+<style>
+  :root {
+    --bg: #1a1210;
+    --panel: #241a16;
+    --panel-strong: #2e221d;
+    --line: rgba(255, 226, 205, 0.11);
+    --text: #f6ece4;
+    --muted: #c0aa9c;
+    --faint: #937d70;
+    --accent: #f0603a;
+    --accent-soft: rgba(240, 96, 58, 0.15);
+    --ok: #7fc08a;
+    --warn: #f5b84a;
+    --danger: #f2555a;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); }
+  body {
+    font-family: "IBM Plex Sans Arabic", "Segoe UI", system-ui, -apple-system, Roboto, "Noto Sans Arabic", Tahoma, sans-serif;
+    font-size: 15px;
+    line-height: 1.6;
+    min-height: 100vh;
+    padding: max(14px, env(safe-area-inset-top)) 14px calc(92px + env(safe-area-inset-bottom));
+    background: var(--bg);
+  }
+  .wrap { max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+  .mono { font-family: ui-monospace, "JetBrains Mono", Consolas, monospace; direction: ltr; unicode-bidi: isolate; }
+  .muted { color: var(--muted); }
+  .faint { color: var(--faint); }
+  .hidden { display: none !important; }
+
+  /* الرأس */
+  header { display: flex; align-items: center; gap: 10px; padding: 4px 2px 2px; }
+  .logo {
+    width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center;
+    background: var(--panel-strong); border: 1px solid var(--line);
+  }
+  header h1 { font-size: 16px; font-weight: 650; margin: 0; letter-spacing: 0; }
+  header .sub { font-size: 12px; color: var(--faint); }
+  .chip {
+    margin-inline-start: auto; display: inline-flex; align-items: center; gap: 6px;
+    padding: 5px 10px; border-radius: 999px; font-size: 12px; white-space: nowrap;
+    background: var(--panel); border: 1px solid var(--line); color: var(--muted);
+  }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--faint); flex: none; }
+  .chip[data-state="ok"] .dot { background: var(--ok); box-shadow: 0 0 0 3px rgba(62, 207, 142, 0.18); }
+  .chip[data-state="warn"] .dot { background: var(--warn); }
+  .chip[data-state="off"] .dot { background: var(--danger); }
+
+  /* البطاقات */
+  .card {
+    background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 14px;
+  }
+  .card h2 { font-size: 14px; font-weight: 600; margin: 0 0 2px; }
+  .card .hint { font-size: 12.5px; color: var(--muted); margin: 0 0 12px; }
+  .project {
+    display: flex; align-items: center; gap: 10px; font-size: 13px;
+    background: var(--panel-strong); border-radius: 12px; padding: 10px 12px; border: 1px solid var(--line);
+  }
+  .project b { font-weight: 600; color: var(--text); }
+
+  /* الأزرار */
+  button, .btn {
+    font: inherit; color: var(--text); border: 1px solid var(--line); background: var(--panel-strong);
+    border-radius: 12px; min-height: 46px; padding: 0 14px; display: inline-flex; align-items: center;
+    justify-content: center; gap: 8px; cursor: pointer; transition: transform .08s ease, background .15s ease;
+    -webkit-user-select: none; user-select: none; text-decoration: none;
+  }
+  button:active, .btn:active { transform: scale(0.98); }
+  button:disabled { opacity: .45; pointer-events: none; }
+  .primary { background: var(--accent); border-color: transparent; color: #fff; font-weight: 600; }
+  .ghost { background: transparent; }
+  .big {
+    width: 100%; min-height: 92px; flex-direction: column; gap: 6px; font-size: 15px; font-weight: 600;
+    border-style: dashed; border-color: rgba(255, 255, 255, 0.16); background: rgba(255, 255, 255, 0.03);
+  }
+  .big svg { color: var(--accent); }
+  .big small { font-weight: 400; font-size: 12px; color: var(--faint); }
+  .row { display: flex; gap: 8px; }
+  .row > * { flex: 1; }
+
+  /* المعاينة */
+  .preview { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+  .preview img {
+    width: 100%; max-height: 52vh; object-fit: contain; border-radius: 12px;
+    background: #0c0c0e; border: 1px solid var(--line);
+  }
+  input[type="text"] {
+    font: inherit; width: 100%; color: var(--text); background: rgba(0, 0, 0, 0.25);
+    border: 1px solid var(--line); border-radius: 12px; min-height: 46px; padding: 0 12px; outline: none;
+  }
+  input[type="text"]:focus { border-color: var(--accent); }
+  .switch { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; color: var(--muted); margin-top: 12px; }
+  .switch input { appearance: none; -webkit-appearance: none; width: 44px; height: 26px; border-radius: 999px; background: rgba(255,255,255,.14); position: relative; cursor: pointer; flex: none; transition: background .15s; }
+  .switch input::after { content: ""; position: absolute; top: 3px; right: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: transform .15s; }
+  .switch input:checked { background: var(--accent); }
+  .switch input:checked::after { transform: translateX(-18px); }
+
+  /* شريط التقدم */
+  .queue { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+  .qitem { background: rgba(0, 0, 0, 0.22); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+  .qhead { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; }
+  .qname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .qmeta { font-size: 11.5px; color: var(--faint); white-space: nowrap; }
+  .bar { height: 6px; border-radius: 999px; background: rgba(255, 255, 255, 0.08); overflow: hidden; margin-top: 8px; }
+  .bar i { display: block; height: 100%; width: 0; background: var(--accent); border-radius: inherit; transition: width .2s ease; }
+  .qitem[data-state="done"] .bar i { background: var(--ok); }
+  .qitem[data-state="error"] .bar i { background: var(--danger); }
+  .qitem .err { color: var(--danger); font-size: 12px; margin-top: 6px; }
+  .total { display: flex; justify-content: space-between; font-size: 12.5px; color: var(--muted); margin-top: 10px; }
+
+  /* آخر الملفات */
+  .recent { display: flex; flex-direction: column; gap: 8px; }
+  .ritem { display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: 12px; background: rgba(0, 0, 0, 0.18); border: 1px solid var(--line); }
+  .thumb { width: 48px; height: 48px; border-radius: 9px; flex: none; object-fit: cover; background: #0c0c0e; display: grid; place-items: center; color: var(--muted); }
+  .rtext { min-width: 0; flex: 1; }
+  .rname { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rmeta { font-size: 11.5px; color: var(--faint); }
+  .empty { font-size: 13px; color: var(--faint); text-align: center; padding: 10px 0 4px; }
+
+  .toast {
+    position: fixed; inset-inline: 14px; bottom: calc(16px + env(safe-area-inset-bottom)); max-width: 560px; margin: 0 auto;
+    background: #33261f; border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; font-size: 13.5px;
+    box-shadow: 0 12px 40px rgba(0,0,0,.45); transform: translateY(140%); transition: transform .25s ease; z-index: 10;
+  }
+  .toast.show { transform: none; }
+  .toast[data-tone="ok"] { border-color: rgba(62, 207, 142, 0.45); }
+  .toast[data-tone="warn"] { border-color: rgba(245, 184, 74, 0.5); }
+
+  .lang { min-height: 34px; padding: 0 10px; font-size: 12px; }
+  .ritem .btn { min-height: 44px; font-size: 13px; padding: 0 12px; flex: none; }
+  [dir="ltr"] .switch input::after { right: auto; left: 3px; }
+  [dir="ltr"] .switch input:checked::after { transform: translateX(18px); }
+  /* التبويبات */
+  .tabs {
+    position: fixed; inset-inline: 0; bottom: 0; z-index: 5; display: flex; justify-content: center; gap: 6px;
+    padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); background: rgba(26, 18, 16, 0.94); border-top: 1px solid var(--line);
+    -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+  }
+  .tabs button { flex: 1; max-width: 180px; min-height: 52px; flex-direction: column; gap: 2px; font-size: 12px; color: var(--muted); background: transparent; border-color: transparent; }
+  .tabs button[aria-selected="true"] { color: var(--accent); background: var(--accent-soft); font-weight: 600; }
+  .toast { bottom: calc(84px + env(safe-area-inset-bottom)) !important; }
+  .toast:not(.show) { visibility: hidden; }
+
+  /* المؤقت */
+  .ring { position: relative; width: min(72vw, 290px); aspect-ratio: 1; margin: 10px auto 4px; }
+  .ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+  .ring .in { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
+  .ring .time { font-size: 58px; line-height: 1; font-weight: 500; font-variant-numeric: tabular-nums; }
+  .seg { display: flex; gap: 4px; padding: 4px; border-radius: 12px; background: rgba(0, 0, 0, 0.25); }
+  .seg button { flex: 1; min-height: 44px; padding: 0 6px; border-color: transparent; background: transparent; font-size: 13px; color: var(--muted); border-radius: 9px; }
+  .seg button[aria-pressed="true"] { background: var(--panel-strong); color: var(--text); }
+  .play { min-height: 58px; font-size: 17px; }
+  .center { text-align: center; }
+  .nowtask { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* اليوم */
+  .bar { height: 8px; border-radius: 99px; background: rgba(255, 226, 205, .1); overflow: hidden; margin: 10px 0 12px; }
+  .bar i { display: block; height: 100%; border-radius: 99px; background: #5aa9e6; transition: width .4s; }
+  .tap { width: 100%; min-height: 120px; flex-direction: column; gap: 6px; font-size: 18px; touch-action: manipulation; -webkit-user-select: none; user-select: none; }
+  .tap b { font-size: 34px; font-variant-numeric: tabular-nums; }
+  .tap:active { transform: scale(.98); }
+  textarea { width: 100%; min-height: 76px; resize: vertical; padding: 12px; border-radius: 12px; border: 1px solid var(--line); background: rgba(0, 0, 0, .25); color: var(--text); font: inherit; font-size: 16px; box-sizing: border-box; }
+
+  /* المهام */
+  .titem { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 12px; background: rgba(0, 0, 0, 0.18); border: 1px solid var(--line); }
+  .titem[data-active="true"] { border-color: var(--accent); }
+  .titem[data-done="true"] { opacity: .55; }
+  .titem[data-done="true"] .rname { text-decoration: line-through; }
+  .titem .check { min-height: 44px; width: 44px; padding: 0; flex: none; border-radius: 50%; }
+  .titem[data-done="true"] .check { background: var(--accent); color: #fff; }
+  .titem .rtext { min-height: 44px; display: flex; flex-direction: column; justify-content: center; }
+  .titem .rname { white-space: normal; font-size: 14.5px; text-align: -webkit-match-parent; }
+  #tasksTitle { text-align: -webkit-match-parent; }
+  .titem .play-s { min-height: 44px; width: 44px; padding: 0; flex: none; }
+  .add { display: flex; gap: 8px; margin-bottom: 12px; }
+  .add button { flex: none; }
+  .expired { text-align: center; padding: 40px 10px; }
+  footer { text-align: center; font-size: 11.5px; color: var(--faint); padding-top: 4px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="logo" aria-hidden="true">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#f0603a" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 6v12M17 6v12M12 3v4M12 17v4" stroke-opacity=".55"/><circle cx="12" cy="12" r="2.2" fill="#f0603a" stroke="none"/>
+      </svg>
+    </div>
+    <div>
+      <h1 data-en="FrameTimer">فريم تايمر</h1>
+      <div class="sub" data-en="Phone link">ربط التلفون بالحاسبة</div>
+    </div>
+    <span class="chip" id="conn" data-state="warn"><span class="dot"></span><span id="connText">…</span></span>
+    <button class="lang" id="langBtn" type="button">EN</button>
+  </header>
+
+  <div id="app">
+    <!-- المؤقت -->
+    <div data-tab="timer">
+      <section class="card hidden" id="remoteOff">
+        <p class="muted center" id="remoteOffText" style="margin:18px 0"></p>
+      </section>
+      <div id="timerBox" class="hidden">
+        <section class="card">
+          <div class="seg" id="phases">
+            <button type="button" data-phase="focus" data-en="Focus">تركيز</button>
+            <button type="button" data-phase="short" data-en="Short break">راحة قصيرة</button>
+            <button type="button" data-phase="long" data-en="Long break">راحة طويلة</button>
+          </div>
+          <div class="ring">
+            <svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="54" fill="none" stroke="rgba(255,226,205,.1)" stroke-width="5"/><circle id="ringFill" cx="60" cy="60" r="54" fill="none" stroke="#f0603a" stroke-width="5" stroke-linecap="round" stroke-dasharray="339.3" stroke-dashoffset="0"/></svg>
+            <div class="in"><span class="time mono" id="clock" role="timer">--:--</span><span class="muted" id="phaseText" style="font-size:13.5px"></span></div>
+          </div>
+          <p class="center nowtask muted" id="nowTask" dir="auto" style="margin:4px 0 14px;font-size:14px"></p>
+          <button class="primary play" id="toggleBtn" type="button" style="width:100%"></button>
+          <div class="row" style="margin-top:8px">
+            <button type="button" data-cmd="extend" data-en="+5 min">+5 دقائق</button>
+            <button type="button" data-cmd="skip" data-en="Skip">تخطي</button>
+            <button type="button" data-cmd="reset" data-en="Reset">إعادة</button>
+          </div>
+          <button class="ghost" type="button" id="fiveBtn" data-cmd="five" style="width:100%;margin-top:8px;font-size:13.5px" data-en="Not in the mood? Just 5 minutes">ما عندي خلق؟ ابدأ 5 دقائق بس</button>
+        </section>
+        <section class="card" style="margin-top:14px" id="statsBox"></section>
+        <p class="faint center hidden" id="homeHint" style="font-size:12px;margin:14px 0 0" data-en="Keep it on your iPhone: Share, then Add to Home Screen.">حتى يبقى عندك بالآيفون: مشاركة ← إضافة إلى الشاشة الرئيسية.</p>
+      </div>
+    </div>
+
+    <!-- المهام -->
+    <div data-tab="tasks" class="hidden">
+      <section class="card">
+        <h2 id="tasksTitle" style="margin-bottom:10px" dir="auto"></h2>
+        <form class="add" id="addForm">
+          <input id="taskInput" type="text" maxlength="200" placeholder="شنو المهمة؟" data-en-ph="What's the task?" enterkeyhint="done" autocomplete="off">
+          <button class="primary" type="submit" data-en="Add">إضافة</button>
+        </form>
+        <div class="recent" id="taskList"></div>
+      </section>
+    </div>
+
+    <!-- اليوم -->
+    <div data-tab="day" class="hidden">
+      <section class="card hidden" id="dayOff"><p class="muted center" style="margin:18px 0" id="dayOffText"></p></section>
+      <div id="dayBox" class="hidden">
+        <section class="card">
+          <h2 data-en="Water">المي</h2>
+          <p class="hint mono" id="waterText" style="margin:4px 0 0"></p>
+          <div class="bar"><i id="waterBar" style="width:0"></i></div>
+          <div class="row"><button class="primary" type="button" id="waterAdd" style="flex:3"></button><button type="button" id="waterSub" data-en="Undo a glass">رجّع كلاص</button></div>
+        </section>
+        <section class="card hidden" style="margin-top:14px" id="prayCard"><h2 style="margin-bottom:10px" data-en="Prayers">الصلوات</h2><div class="recent" id="prayList"></div></section>
+        <section class="card hidden" style="margin-top:14px" id="tasbihCard"><button class="tap" type="button" id="tasbihBtn"><span id="tasbihText" lang="ar" dir="rtl"></span><b id="tasbihCount">0</b></button></section>
+        <section class="card hidden" style="margin-top:14px" id="habitCard"><h2 style="margin-bottom:10px" data-en="Habits">العادات</h2><div class="recent" id="habitList"></div></section>
+        <section class="card hidden" style="margin-top:14px" id="planCard"><h2 style="margin-bottom:10px" data-en="Today's plan">خطة اليوم</h2><div class="recent" id="planList"></div></section>
+      </div>
+    </div>
+
+    <div data-tab="files" class="hidden">
+    <div class="project" id="projectBox">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" class="muted"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+      <span id="projectText" class="muted">…</span>
+    </div>
+
+    <!-- (0) من الحاسبة إلى الهاتف -->
+    <section class="card hidden" id="outboxCard" style="margin-top:14px">
+      <h2 data-en="From your PC">وصلك من الحاسبة</h2>
+      <p class="hint" data-en="Tap Download. For photos on iPhone: open, then press and hold to save to Photos.">اضغط تنزيل. وللصور بالآيفون: افتحها واضغط مطولاً حتى تنحفظ بالصور.</p>
+      <div class="recent" id="outboxList"></div>
+    </section>
+
+    <!-- (1) تصوير ورقة -->
+    <section class="card" style="margin-top:14px">
+      <h2 data-en="Photograph a paper plan">صوّر ورقة الخطة</h2>
+      <p class="hint" data-en="It reaches the Paper page on your PC, where it turns into editable text.">توصل لصفحة «الورقة» بالحاسبة وتتحول لكتابة تقدر تعدلها. صوّرها من فوق وبضوء واضح.</p>
+
+      <label class="btn big" for="cameraInput" id="cameraBtn">
+        <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.6"/></svg>
+        <span data-en="Open camera">افتح الكاميرا</span>
+      </label>
+      <input id="cameraInput" type="file" accept="image/*" capture="environment" class="hidden">
+
+      <div class="preview hidden" id="previewBox">
+        <img id="previewImg" alt="معاينة الصورة الملتقطة">
+        <input id="noteInput" type="text" maxlength="120" placeholder="اسم الورقة (اختياري)" data-en-ph="Page name (optional)" enterkeyhint="send">
+        <div class="row">
+          <button class="primary" id="sendPhotoBtn" type="button">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h12M12 6l6 6-6 6"/></svg>
+            <span data-en="Send to PC">أرسل للحاسبة</span>
+          </button>
+        </div>
+        <div class="row">
+          <button id="savePhotoBtn" type="button">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>
+            <span data-en="Keep a copy here">احفظ نسخة بالتلفون</span>
+          </button>
+          <button class="ghost" id="retakeBtn" type="button" data-en="Retake">صوّر من جديد</button>
+        </div>
+        <div class="queue" id="photoQueue"></div>
+      </div>
+
+      <label class="switch">
+        <span data-en="Send right after taking the photo">أرسل مباشرة بعد التصوير</span>
+        <input type="checkbox" id="autoSend">
+      </label>
+    </section>
+
+    <!-- (2) نقل ملفات -->
+    <section class="card" style="margin-top:14px">
+      <h2 data-en="Send files to the PC">أرسل ملفات للحاسبة</h2>
+      <p class="hint" data-en="Photos, videos, any file, at original quality and without internet.">صور وفيديوهات وأي ملف، بجودتها الأصلية وبدون إنترنت.</p>
+      <label class="btn big" for="filesInput" id="filesBtn">
+        <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
+        <span data-en="Choose photos or files">اختر صور أو ملفات</span>
+        <small data-en="You can pick many at once">تقدر تختار هواي مرة وحدة</small>
+      </label>
+      <input id="filesInput" type="file" multiple class="hidden">
+
+      <div class="queue" id="filesQueue"></div>
+      <div class="total hidden" id="totalBox">
+        <span id="totalText"></span>
+        <span id="speedText" class="mono"></span>
+      </div>
+      <button class="ghost hidden" id="cancelBtn" type="button" style="width:100%;margin-top:8px" data-en="Stop">إيقاف النقل</button>
+      <button class="primary hidden" id="retryBtn" type="button" style="width:100%;margin-top:8px" data-en="Send the failed ones again">أعد اللي ما وصل</button>
+      <p class="faint" style="font-size:12px;margin:10px 0 0" data-en="Keep this screen on while large files are moving.">خلي الشاشة مفتوحة لحد ما تخلص الملفات الكبيرة.</p>
+    </section>
+
+    <section class="card" style="margin-top:14px">
+      <h2 data-en="Send text or a link">أرسل نص أو رابط</h2>
+      <p class="hint" data-en="It is copied on the PC right away, ready to paste.">ينتسخ بالحاسبة مباشرة، بس سوّي لصق.</p>
+      <form id="noteForm">
+        <textarea id="noteText" maxlength="4000" dir="auto" placeholder="الصق هنا" data-en-ph="Paste here"></textarea>
+        <button class="primary" type="submit" style="width:100%;margin-top:8px" data-en="Send">أرسل</button>
+      </form>
+    </section>
+
+    <!-- (3) آخر الملفات -->
+    <section class="card" style="margin-top:14px">
+      <h2 style="margin-bottom:10px" data-en="Sent to the PC">آخر ما أرسلته</h2>
+      <div class="recent" id="recentList"></div>
+    </section>
+
+    <footer data-en="The phone and PC must be on the same Wi-Fi or hotspot">لازم التلفون والحاسبة على نفس الواي فاي أو نفس نقطة الاتصال</footer>
+    </div>
+  </div>
+
+  <div class="card expired hidden" id="expiredBox">
+    <h2 style="font-size:17px" data-en="This link has expired">انتهى الرابط</h2>
+    <p class="muted" style="font-size:13.5px" data-en="Open the Transfer page in FrameTimer and scan the QR code again.">افتح صفحة «النقل» بالبرنامج وامسح رمز QR مرة ثانية.</p>
+  </div>
+</div>
+
+<nav class="tabs" id="tabs" role="tablist">
+  <button type="button" role="tab" data-go="timer"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/></svg><span data-en="Timer">المؤقت</span></button>
+  <button type="button" role="tab" data-go="tasks"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 6h10M10 12h10M10 18h10M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/></svg><span data-en="Tasks">المهام</span></button>
+  <button type="button" role="tab" data-go="day"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.400 1.400M5.600 18.400 7 17M17 7l1.400-1.400"/></svg><span data-en="My day">يومي</span></button>
+  <button type="button" role="tab" data-go="files"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v13M3.5 7.500 7 4l3.500 3.500M17 20V7M13.500 16.500 17 20l3.500-3.500"/></svg><span data-en="Transfer">النقل</span></button>
+</nav>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(() => {
+  "use strict";
+
+  const TOKEN = new URLSearchParams(location.search).get("t") || "";
+  const $ = (id) => document.getElementById(id);
+  const state = { expired: false, desktop: false, lastOk: 0, uploading: 0, xhrs: new Set(), cancelled: false, photo: null, photoUrl: null };
+
+  /* ---------- اللغة ---------- */
+
+  let lang = localStorage.getItem("ft-phone-lang") || (/^ar/i.test(navigator.language || "ar") ? "ar" : "en");
+  const L = (ar, en) => (lang === "en" ? en : ar);
+  function applyLang() {
+    document.documentElement.lang = lang;
+    document.documentElement.dir = lang === "en" ? "ltr" : "rtl";
+    $("langBtn").textContent = lang === "en" ? "عربي" : "EN";
+    for (const n of document.querySelectorAll("[data-en]")) {
+      if (n.dataset.ar == null) n.dataset.ar = n.textContent; // بدون ??= حتى يشتغل بالتلفونات القديمة
+      n.textContent = lang === "en" ? n.dataset.en : n.dataset.ar;
+    }
+    for (const n of document.querySelectorAll("[data-en-ph]")) {
+      if (n.dataset.ar == null) n.dataset.ar = n.placeholder;
+      n.placeholder = lang === "en" ? n.dataset.enPh : n.dataset.ar;
+    }
+  }
+  $("langBtn").addEventListener("click", () => {
+    lang = lang === "en" ? "ar" : "en";
+    localStorage.setItem("ft-phone-lang", lang);
+    lastRecentKey = lastOutboxKey = "";
+    applyLang();
+    refreshStatus();
+    renderRemote();
+  });
+
+  /* ---------- أدوات ---------- */
+
+  const fmtBytes = (n) => {
+    if (!n && n !== 0) return "";
+    if (n < 1024) return n + " B";
+    if (n < 1024 ** 2) return (n / 1024).toFixed(0) + " KB";
+    if (n < 1024 ** 3) return (n / 1024 ** 2).toFixed(1) + " MB";
+    return (n / 1024 ** 3).toFixed(2) + " GB";
+  };
+  const fmtTime = (ms) => new Date(ms).toLocaleTimeString(L("ar-u-nu-latn", "en-GB"), { hour: "numeric", minute: "2-digit" });
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+
+  let toastTimer = 0;
+  function toast(text, tone = "info") {
+    const t = $("toast");
+    t.textContent = text;
+    t.dataset.tone = tone;
+    t.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove("show"), 3200);
+  }
+
+  function setConn(kind, text) {
+    $("conn").dataset.state = kind;
+    $("connText").textContent = text;
+  }
+
+  function showExpired() {
+    state.expired = true;
+    $("app").classList.add("hidden");
+    $("expiredBox").classList.remove("hidden");
+    $("tabs").classList.add("hidden");
+    setConn("off", L("انتهى الرابط", "Expired"));
+  }
+
+  /* ---------- الحالة ---------- */
+
+  async function refreshStatus() {
+    if (state.expired || document.hidden) return;
+    try {
+      const res = await fetch("/phone/status?t=" + encodeURIComponent(TOKEN), { cache: "no-store" });
+      if (res.status === 401) return showExpired();
+      if (!res.ok) throw new Error(String(res.status));
+      const data = await res.json();
+      state.lastOk = Date.now();
+      state.desktop = !!data.desktopConnected;
+      if (state.desktop) setConn("ok", L("متصل", "Connected"));
+      else setConn("warn", L("البرنامج مغلق", "App closed"));
+
+      const pt = $("projectText");
+      pt.textContent = "";
+      if (data.project && data.project.name) {
+        pt.append(L("الملفات تروح إلى: ", "Files go to: "));
+        pt.append(el("b", null, data.project.name));
+      } else {
+        pt.textContent = state.desktop
+          ? L("ماكو مشروع مفتوح، الملفات تنحفظ بالوارد العام", "No open project. Files go to the general inbox")
+          : L("البرنامج مغلق، الملفات تنحفظ وتظهر لما ينفتح", "The app is closed. Files are kept and appear when it opens");
+      }
+      renderRecent(data.recent || []);
+      renderOutbox(data.outbox || []);
+    } catch {
+      setConn("off", L("انقطع الاتصال", "Disconnected"));
+    }
+  }
+
+  function typeIcon(type) {
+    const paths = {
+      video: '<rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3"/>',
+      audio: '<path d="M9 18V6l11-2v12"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>',
+      file: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>',
+      image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/>',
+    };
+    const wrap = el("div", "thumb");
+    wrap.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' + (paths[type] || paths.file) + "</svg>";
+    return wrap;
+  }
+
+  let lastOutboxKey = "";
+  function renderOutbox(items) {
+    const key = items.map((i) => i.id).join(",");
+    if (key === lastOutboxKey) return;
+    if (lastOutboxKey && items.length && !lastOutboxKey.includes(items[0].id)) toast(L("وصلك ملف جديد من الحاسبة", "New file from your PC"), "ok");
+    lastOutboxKey = key;
+    $("outboxCard").classList.toggle("hidden", !items.length);
+    const list = $("outboxList");
+    list.textContent = "";
+    for (const item of items) {
+      const url = "/phone/file/" + encodeURIComponent(item.id) + "?t=" + encodeURIComponent(TOKEN);
+      const row = el("div", "ritem");
+      if (item.type === "image" && item.sizeBytes < 25 * 1024 ** 2) {
+        const img = el("img", "thumb");
+        img.loading = "lazy"; img.alt = ""; img.src = url + "&view=1";
+        img.onerror = () => img.replaceWith(typeIcon(item.type));
+        row.append(img);
+      } else row.append(typeIcon(item.type));
+      const text = el("div", "rtext");
+      const name = el("div", "rname", item.name);
+      name.dir = "auto";
+      text.append(name, el("div", "rmeta", fmtBytes(item.sizeBytes)));
+      row.append(text);
+      if (item.type !== "file") {
+        const view = el("a", "btn ghost", L("افتح", "Open"));
+        view.href = url + "&view=1"; view.target = "_blank"; view.rel = "noopener";
+        row.append(view);
+      }
+      const dl = el("a", "btn primary", L("تنزيل", "Download"));
+      dl.href = url; dl.download = item.name;
+      row.append(dl);
+      list.append(row);
+    }
+  }
+
+  let lastRecentKey = "";
+  function renderRecent(items) {
+    const key = items.map((i) => i.id).join(",") || "none";
+    if (key === lastRecentKey) return;
+    lastRecentKey = key;
+    const list = $("recentList");
+    list.textContent = "";
+    if (!items.length) { list.append(el("div", "empty", L("بعدك ما أرسلت شي", "Nothing sent yet"))); return; }
+    for (const item of items) {
+      const row = el("div", "ritem");
+      if (item.thumb) {
+        const img = el("img", "thumb");
+        img.loading = "lazy";
+        img.alt = "";
+        img.src = item.thumb;
+        img.onerror = () => img.replaceWith(typeIcon(item.type));
+        row.append(img);
+      } else {
+        row.append(typeIcon(item.type));
+      }
+      const text = el("div", "rtext");
+      // الاسم بدون الامتداد (اسم عربي + ".jpg" ينقلب اتجاهه) — الامتداد في سطر التفاصيل
+      const dot = item.name.lastIndexOf(".");
+      const stem = dot > 0 ? item.name.slice(0, dot) : item.name;
+      const ext = dot > 0 ? item.name.slice(dot + 1).toUpperCase() : "";
+      text.append(el("div", "rname", stem));
+      const meta = [ext, fmtBytes(item.sizeBytes), fmtTime(item.createdAt)].filter(Boolean);
+      if (item.projectName) meta.push(item.projectName);
+      text.append(el("div", "rmeta", meta.join(" · ")));
+      row.append(text);
+      list.append(row);
+    }
+  }
+
+  /* ---------- الرفع ---------- */
+
+  function makeQueueItem(container, name, size) {
+    const item = el("div", "qitem");
+    const head = el("div", "qhead");
+    head.append(el("span", "qname", name));
+    const meta = el("span", "qmeta mono", fmtBytes(size));
+    head.append(meta);
+    const bar = el("div", "bar");
+    const fill = el("i");
+    bar.append(fill);
+    item.append(head, bar);
+    container.prepend(item);
+    return {
+      progress(p, extra) { fill.style.width = Math.round(p * 100) + "%"; meta.textContent = extra || Math.round(p * 100) + "%"; },
+      done(text) { item.dataset.state = "done"; fill.style.width = "100%"; meta.textContent = text || L("وصل ✓", "✓ Sent"); },
+      fail(text) { item.dataset.state = "error"; meta.textContent = L("ما وصل", "Failed"); item.append(el("div", "err", text)); },
+    };
+  }
+
+  /** طلب واحد مع تقدم الرفع. الخطأ اللي ينفع نعيده (انقطاع) يحمل retry = true */
+  function send(method, path, body, type, onProgress) {
+    return new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      const end = (err, value) => { state.xhrs.delete(xhr); err ? reject(err) : resolve(value); };
+      state.xhrs.add(xhr);
+      xhr.open(method, path);
+      xhr.setRequestHeader("X-FT-Token", TOKEN);
+      xhr.setRequestHeader("Content-Type", type || "application/octet-stream");
+      if (onProgress) xhr.upload.onprogress = (e) => onProgress(e.loaded);
+      xhr.onload = () => {
+        let data = null;
+        try { data = JSON.parse(xhr.responseText); } catch { /* */ }
+        if (xhr.status === 401) { showExpired(); return end(new Error(L("انتهى الرابط", "Link expired"))); }
+        if (xhr.status >= 200 && xhr.status < 300) return end(null, data);
+        end(Object.assign(new Error((data && typeof data.detail === "string" && data.detail) + " (" + xhr.status + ")"), { status: xhr.status }));
+      };
+      xhr.onerror = () => end(Object.assign(new Error(L("انقطع الاتصال، تأكد من نفس الواي فاي", "Connection lost. Check you are on the same Wi-Fi")), { retry: true }));
+      xhr.onabort = () => end(new Error(L("أوقفته", "Stopped")));
+      xhr.send(body);
+    });
+  }
+
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const SMALL = 16 * 1024 ** 2;
+  const PARALLEL = 2;
+
+  /** الصغير بطلب واحد. الكبير أجزاء، وإذا انقطع الواي فاي يكمّل من نفس المكان. onProgress(loaded, total) */
+  async function uploadFile(file, { name, note, source }, onProgress) {
+    const label = name || file.name || "file";
+    const whole = () => {
+      const params = new URLSearchParams({ name: label, note: note || "", source });
+      return send("POST", "/phone/upload?" + params, file, file.type, (n) => onProgress(Math.min(n, file.size), file.size));
+    };
+    if (file.size <= SMALL) return whole();
+    const q = new URLSearchParams({ name: label, note: note || "", size: file.size, mtime: file.lastModified || "", mime: file.type || "" });
+    let begin;
+    try {
+      begin = await send("POST", "/phone/upload/begin?" + q, "");
+    } catch (err) {
+      if (err.status === 404) return whole(); // خادم قديم ما يعرف الأجزاء
+      throw err;
+    }
+    const count = Math.ceil(file.size / begin.chunk);
+    const done = new Set(begin.done);
+    const sizeOf = (i) => Math.min(begin.chunk, file.size - i * begin.chunk);
+    const live = new Map();
+    let saved = [...done].reduce((s, i) => s + sizeOf(i), 0);
+    const report = () => onProgress(Math.min(file.size, saved + [...live.values()].reduce((a, n) => a + n, 0)), file.size);
+    report();
+    const todo = Array.from({ length: count }, (_, i) => i).filter((i) => !done.has(i));
+    let failed = null;
+
+    const worker = async () => {
+      while (todo.length && !failed && !state.cancelled) {
+        const i = todo.shift();
+        for (let attempt = 0; ; attempt++) {
+          try {
+            await send("PUT", "/phone/upload/" + begin.id + "/" + i, file.slice(i * begin.chunk, i * begin.chunk + sizeOf(i)), "", (n) => { live.set(i, Math.min(n, sizeOf(i))); report(); });
+            break;
+          } catch (err) {
+            live.delete(i);
+            if (!err.retry || attempt >= 8 || state.cancelled || failed) { failed = failed || err; return; }
+            await wait(Math.min(10000, 800 * 2 ** attempt));
+          }
+        }
+        live.delete(i);
+        saved += sizeOf(i);
+        report();
+      }
+    };
+    await Promise.all(Array.from({ length: PARALLEL }, worker));
+    if (state.cancelled) throw new Error(L("أوقفته — إذا اخترت نفس الملف يكمّل من مكانه", "Stopped. Pick the same file to continue from here"));
+    if (failed) throw failed;
+    return send("POST", "/phone/upload/" + begin.id + "/finish", "");
+  }
+
+  /* ---------- الكاميرا ---------- */
+
+  const autoSend = $("autoSend");
+  autoSend.checked = localStorage.getItem("ft-phone-autosend") === "1";
+  autoSend.addEventListener("change", () => localStorage.setItem("ft-phone-autosend", autoSend.checked ? "1" : "0"));
+
+  function photoName(file) {
+    const ext = (file.name && file.name.includes(".")) ? file.name.slice(file.name.lastIndexOf(".")) : ".jpg";
+    const d = new Date();
+    const pad = (n) => String(n).padStart(2, "0");
+    return "ورقة-" + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + "-" + pad(d.getHours()) + pad(d.getMinutes()) + pad(d.getSeconds()) + ext;
+  }
+
+  $("cameraInput").addEventListener("change", (e) => {
+    const file = e.target.files && e.target.files[0];
+    e.target.value = "";
+    if (!file) return;
+    if (state.photoUrl) URL.revokeObjectURL(state.photoUrl);
+    state.photo = file;
+    state.photoName = photoName(file);
+    state.photoUrl = URL.createObjectURL(file);
+    $("previewImg").src = state.photoUrl;
+    $("noteInput").value = "";
+    $("photoQueue").textContent = "";
+    $("sendPhotoBtn").disabled = false;
+    $("previewBox").classList.remove("hidden");
+    $("cameraBtn").classList.add("hidden");
+    if (autoSend.checked) sendPhoto();
+    else setTimeout(() => $("previewBox").scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+  });
+
+  async function sendPhoto() {
+    if (!state.photo) return;
+    state.cancelled = false;
+    $("sendPhotoBtn").disabled = true;
+    const note = $("noteInput").value.trim();
+    const q = makeQueueItem($("photoQueue"), note || state.photoName, state.photo.size);
+    try {
+      const res = await uploadFile(state.photo, { name: state.photoName, note, source: "phone_camera" }, (l, t) => q.progress(l / t));
+      q.done();
+      toast(res && res.projectName ? L("وصلت الورقة إلى «", "Sent to “") + res.projectName + L("»", "”") : L("وصلت الورقة للحاسبة", "Sent to your PC"), "ok");
+      refreshStatus();
+    } catch (err) {
+      q.fail(err.message);
+      $("sendPhotoBtn").disabled = false;
+      toast(err.message, "warn");
+    }
+  }
+
+  $("sendPhotoBtn").addEventListener("click", sendPhoto);
+  $("noteInput").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); sendPhoto(); } });
+
+  $("savePhotoBtn").addEventListener("click", () => {
+    if (!state.photo || !state.photoUrl) return;
+    const note = $("noteInput").value.trim().replace(/[\\/:*?"<>|]+/g, "_");
+    const ext = state.photoName.slice(state.photoName.lastIndexOf("."));
+    const a = document.createElement("a");
+    a.href = state.photoUrl;
+    a.download = note ? note + ext : state.photoName;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    toast(L("انحفظت نسخة بالتنزيلات", "Saved to Downloads"), "ok");
+  });
+
+  $("retakeBtn").addEventListener("click", () => {
+    $("previewBox").classList.add("hidden");
+    $("cameraBtn").classList.remove("hidden");
+    $("cameraInput").click();
+  });
+
+  /* ---------- نقل الملفات ---------- */
+
+  let failedFiles = [];
+  $("filesInput").addEventListener("change", (e) => {
+    const files = Array.from(e.target.files || []);
+    e.target.value = "";
+    void sendFiles(files);
+  });
+  $("retryBtn").addEventListener("click", () => { $("filesQueue").textContent = ""; void sendFiles(failedFiles); });
+
+  async function sendFiles(files) {
+    if (!files.length) return;
+    const again = [];
+    $("retryBtn").classList.add("hidden");
+    // الشاشة تبقى مفتوحة إذا المتصفح يسمح (يحتاج https بأغلبها)
+    let lock = null;
+    try { lock = await navigator.wakeLock.request("screen"); } catch { /* غير مدعوم */ }
+
+    const total = files.reduce((s, f) => s + f.size, 0);
+    let doneBytes = 0;
+    let ok = 0;
+    let failed = 0;
+    const started = performance.now();
+    state.cancelled = false;
+    state.uploading++;
+    $("totalBox").classList.remove("hidden");
+    $("cancelBtn").classList.remove("hidden");
+    $("filesBtn").classList.add("hidden");
+
+    const items = files.map((f) => ({ f, q: makeQueueItem($("filesQueue"), f.name, f.size) }));
+    const updateTotal = (current) => {
+      const sent = doneBytes + current;
+      const secs = (performance.now() - started) / 1000;
+      const speed = secs > 0.3 ? sent / secs : 0;
+      $("totalText").textContent = Math.min(ok + failed + 1, files.length) + " / " + files.length + " · " + fmtBytes(sent) + " / " + fmtBytes(total);
+      const left = speed ? Math.ceil((total - sent) / speed) : 0;
+      $("speedText").textContent = speed ? fmtBytes(speed) + "/s" + (left > 1 ? " · " + (left < 60 ? left + "s" : Math.ceil(left / 60) + "m") : "") : "";
+    };
+
+    for (const { f, q } of items) {
+      if (state.cancelled) { q.fail(L("أوقفته", "Stopped")); failed++; again.push(f); continue; }
+      try {
+        let fileStart = performance.now();
+        await uploadFile(f, { name: f.name, note: "", source: "phone_upload" }, (loaded, t) => {
+          const secs = (performance.now() - fileStart) / 1000;
+          q.progress(loaded / t, secs > 0.3 ? fmtBytes(loaded / secs) + "/s" : undefined);
+          updateTotal(loaded);
+        });
+        doneBytes += f.size;
+        ok++;
+        q.done();
+      } catch (err) {
+        failed++;
+        again.push(f);
+        q.fail(err.message);
+        if (state.expired) break;
+      }
+      updateTotal(0);
+    }
+
+    state.uploading--;
+    if (lock) lock.release().catch(() => {});
+    failedFiles = again;
+    $("retryBtn").classList.toggle("hidden", !again.length || state.expired);
+    const secs = (performance.now() - started) / 1000;
+    $("totalText").textContent = L("وصل ", "Sent ") + ok + " / " + files.length + (failed ? L(" · ما وصل ", " · failed ") + failed : "") + " · " + fmtBytes(doneBytes);
+    $("speedText").textContent = secs > 0.5 && doneBytes ? "≈ " + fmtBytes(doneBytes / secs) + "/s" : "";
+    $("cancelBtn").classList.add("hidden");
+    $("filesBtn").classList.remove("hidden");
+    toast(failed ? L("بعض الملفات ما وصلت، جرّبها مرة ثانية", "Some files did not arrive. Try them again") : L("وصلت كل الملفات", "All files arrived"), failed ? "warn" : "ok");
+    refreshStatus();
+  }
+
+  $("cancelBtn").addEventListener("click", () => {
+    state.cancelled = true;
+    for (const xhr of [...state.xhrs]) xhr.abort();
+  });
+
+  window.addEventListener("beforeunload", (e) => {
+    if (state.uploading > 0) { e.preventDefault(); e.returnValue = ""; }
+  });
+
+  /* ---------- التبويبات ---------- */
+
+  function go(tab) {
+    localStorage.setItem("ft-phone-tab", tab);
+    for (const n of document.querySelectorAll("[data-tab]")) n.classList.toggle("hidden", n.dataset.tab !== tab);
+    for (const n of document.querySelectorAll("[data-go]")) n.setAttribute("aria-selected", String(n.dataset.go === tab));
+    window.scrollTo(0, 0);
+  }
+  $("tabs").addEventListener("click", (e) => { const b = e.target.closest("[data-go]"); if (b) go(b.dataset.go); });
+
+  /* ---------- المؤقت والمهام ---------- */
+
+  const remote = { rev: -1, enabled: false, desktop: false, state: null, offset: 0, rangFor: 0 };
+  let audio = null;
+  // الآيفون يسمح بالصوت بس بعد أول لمسة
+  document.addEventListener("pointerdown", () => { try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch { /* */ } }, { passive: true });
+  function ring() {
+    if (!audio) return;
+    for (let i = 0; i < 4; i++) {
+      const at = audio.currentTime + i * 0.45;
+      const osc = audio.createOscillator();
+      const gain = audio.createGain();
+      osc.frequency.value = i % 2 ? 988 : 784;
+      gain.gain.setValueAtTime(0.0001, at);
+      gain.gain.exponentialRampToValueAtTime(0.35, at + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.4);
+      osc.connect(gain).connect(audio.destination);
+      osc.start(at);
+      osc.stop(at + 0.42);
+    }
+  }
+
+  async function command(cmd, arg) {
+    try {
+      await send("POST", "/phone/command", JSON.stringify({ cmd, arg: arg == null ? null : String(arg) }), "application/json");
+      return true;
+    } catch (err) {
+      toast(err.message, "warn");
+      return false;
+    }
+  }
+
+  /** يبقى منتظر عند الخادم: أي تغيير بالحاسبة يوصل فوراً */
+  async function remoteLoop() {
+    while (!state.expired) {
+      if (document.hidden) { await wait(400); continue; }
+      try {
+        const res = await fetch("/phone/state?t=" + encodeURIComponent(TOKEN) + "&rev=" + remote.rev, { cache: "no-store" });
+        if (res.status === 401) return showExpired();
+        if (!res.ok) throw new Error(String(res.status));
+        const d = await res.json();
+        remote.rev = d.rev;
+        remote.enabled = d.enabled;
+        remote.desktop = d.desktopConnected;
+        remote.state = d.state;
+        remote.offset = d.now - Date.now();
+        renderRemote();
+      } catch {
+        remote.rev = -1;
+        await wait(2500);
+      }
+    }
+  }
+
+  const clockText = (ms) => {
+    const s = Math.ceil(Math.max(0, ms) / 1000);
+    const h = Math.floor(s / 3600);
+    const mm = String(Math.floor((s % 3600) / 60)).padStart(2, "0");
+    return (h ? h + ":" : "") + mm + ":" + String(s % 60).padStart(2, "0");
+  };
+
+  function tick() {
+    const t = remote.state && remote.state.timer;
+    if (!t || document.hidden) return;
+    const left = t.status === "running" && t.endTimestamp ? t.endTimestamp - (Date.now() + remote.offset) : t.remainingMs;
+    $("clock").textContent = clockText(left);
+    $("ringFill").style.strokeDashoffset = String(339.3 * (1 - Math.min(1, Math.max(0, t.totalMs ? left / t.totalMs : 0))));
+    if (t.status === "running" && t.endTimestamp && left <= 0 && remote.rangFor !== t.endTimestamp) {
+      remote.rangFor = t.endTimestamp;
+      ring();
+    }
+  }
+
+  function renderRemote() {
+    const s = remote.state;
+    const on = remote.enabled && !!s;
+    $("remoteOff").classList.toggle("hidden", on);
+    $("timerBox").classList.toggle("hidden", !on);
+    $("addForm").classList.toggle("hidden", !on);
+    $("homeHint").classList.toggle("hidden", !!navigator.standalone || !/iPhone|iPad/.test(navigator.userAgent));
+    $("remoteOffText").textContent = remote.desktop
+      ? L("التحكم من التلفون مطفي. شغّله من صفحة «النقل» بالبرنامج.", "Phone control is off. Turn it on from the Transfer page on your PC.")
+      : L("افتح فريم تايمر بالحاسبة حتى يطلع المؤقت هنا.", "Open FrameTimer on your PC to see the timer here.");
+    renderDay(s, on);
+    const list = $("taskList");
+    list.textContent = "";
+    if (!on) {
+      $("tasksTitle").textContent = L("المهام", "Tasks");
+      list.append(el("div", "empty", $("remoteOffText").textContent));
+      return;
+    }
+
+    const t = s.timer;
+    const phase = t.mode === "focus" ? "focus" : t.isLongBreak ? "long" : "short";
+    for (const b of $("phases").children) {
+      b.setAttribute("aria-pressed", String(b.dataset.phase === phase));
+      b.disabled = t.status === "running" || s.locked;
+    }
+    const running = t.status === "running";
+    $("phaseText").textContent = t.status === "paused" ? L("متوقف", "Paused") : phase === "focus" ? L("تركيز", "Focus") : phase === "long" ? L("راحة طويلة", "Long break") : L("راحة قصيرة", "Short break");
+    $("ringFill").setAttribute("stroke", phase === "focus" ? "#f0603a" : "#7fc08a");
+    $("toggleBtn").textContent = running ? L("إيقاف مؤقت", "Pause") : t.status === "paused" ? L("كمّل", "Resume") : phase === "focus" ? L("ابدأ", "Start") : L("ابدأ الراحة", "Start break");
+    for (const b of document.querySelectorAll("[data-cmd]")) b.disabled = s.locked && (b.dataset.cmd === "skip" || b.dataset.cmd === "reset");
+    $("fiveBtn").classList.toggle("hidden", t.status !== "idle" || phase !== "focus");
+    $("nowTask").textContent = t.taskTitle || s.project || "";
+
+    const stats = $("statsBox");
+    stats.textContent = "";
+    const line = (a, b) => { const r = el("div", "total"); r.style.marginTop = "0"; r.append(el("span", null, a), el("b", null, b)); stats.append(r); };
+    line(L("تركيز اليوم", "Focus today"), s.todayMinutes + L(" د", " min"));
+    line(L("السلسلة", "Streak"), s.streak + L(" يوم", " days"));
+    line(L("النقاط", "Points"), String(s.points));
+    if (s.reward) line(s.reward.ready ? L("جائزتك جاهزة", "Reward ready") : L("الجائزة الجاية", "Next reward"), s.reward.title + (s.reward.ready ? "" : " · " + Math.round(s.reward.ratio * 100) + "%"));
+
+    $("tasksTitle").textContent = s.project || L("ماكو مشروع مفتوح", "No open project");
+    $("addForm").classList.toggle("hidden", !s.project);
+    if (!s.tasks.length) list.append(el("div", "empty", L("القائمة فاضية", "No tasks yet")));
+    for (const task of s.tasks) {
+      const row = el("div", "titem");
+      row.dataset.done = String(task.done);
+      row.dataset.active = String(task.active);
+      const check = el("button", "check", task.done ? "✓" : "");
+      check.type = "button";
+      check.setAttribute("aria-label", L("خلصت: ", "Done: ") + task.title);
+      check.setAttribute("aria-pressed", String(task.done));
+      check.addEventListener("click", () => command("task_done", task.id));
+      const text = el("div", "rtext");
+      const name = el("div", "rname", task.title);
+      name.dir = "auto";
+      text.append(name);
+      if (!task.done) text.append(el("div", "rmeta", task.doneSessions + " / " + task.sessions + L(" جلسة", " sessions")));
+      row.append(check, text);
+      if (!task.done) {
+        const play = el("button", "play-s", "▶");
+        play.type = "button";
+        play.setAttribute("aria-label", L("اشتغل على: ", "Work on: ") + task.title);
+        play.addEventListener("click", async () => { if (await command("task_active", task.id)) go("timer"); });
+        row.append(play);
+      }
+      list.append(row);
+    }
+    tick();
+  }
+
+  /** سطر بعلامة صح: عادة، صلاة، مقطع من الخطة */
+  function checkRow(list, item, cmd, meta) {
+    const row = el("div", "titem");
+    row.dataset.done = String(item.done);
+    const check = el("button", "check", item.done ? "✓" : "");
+    check.type = "button";
+    check.setAttribute("aria-label", item.title);
+    check.setAttribute("aria-pressed", String(item.done));
+    check.addEventListener("click", () => command(cmd, item.id));
+    const text = el("div", "rtext");
+    const name = el("div", "rname", item.title);
+    name.dir = "auto";
+    text.append(name);
+    if (meta) text.append(el("div", "rmeta", meta));
+    row.append(check, text);
+    list.append(row);
+  }
+
+  // النقرات السريعة تتجمع وتنرسل دفعة
+  let taps = 0, tapTimer = 0;
+  async function flushTaps() {
+    const n = Math.min(taps, 200);
+    if (n && (await command("tasbih", n))) taps -= n;
+  }
+  const showTasbih = () => { const f = remote.state && remote.state.faith; if (f) $("tasbihCount").textContent = String(f.tasbihToday + taps); };
+  $("tasbihBtn").addEventListener("click", () => {
+    taps++;
+    if (navigator.vibrate) navigator.vibrate(8);
+    showTasbih();
+    clearTimeout(tapTimer);
+    tapTimer = setTimeout(flushTaps, 700);
+  });
+
+  function renderDay(s, on) {
+    const ready = on && !!s.water;
+    $("dayOff").classList.toggle("hidden", ready);
+    $("dayBox").classList.toggle("hidden", !ready);
+    $("dayOffText").textContent = $("remoteOffText").textContent;
+    if (!ready) return;
+    $("waterText").textContent = s.water.ml + " / " + s.water.goal + L(" مل", " ml");
+    $("waterBar").style.width = Math.min(100, (s.water.ml / s.water.goal) * 100) + "%";
+    $("waterAdd").textContent = L("شربت كلاص ", "I drank a glass ") + "(" + s.water.cup + ")";
+    $("waterSub").disabled = !s.water.ml;
+    const fill = (card, list, items, cmd, meta) => {
+      $(card).classList.toggle("hidden", !items.length);
+      $(list).textContent = "";
+      for (const it of items) checkRow($(list), it, cmd, meta && meta(it));
+    };
+    fill("prayCard", "prayList", s.faith ? s.faith.prayers : [], "pray", (p) => fmtTime(p.at));
+    fill("habitCard", "habitList", s.habits, "habit");
+    fill("planCard", "planList", s.plan, "plan", (b) => fmtTime(b.start) + " · " + b.minutes + L(" د", " min"));
+    $("tasbihCard").classList.toggle("hidden", !s.faith);
+    if (s.faith) { $("tasbihText").textContent = s.faith.tasbihText; showTasbih(); }
+  }
+
+  $("waterAdd").addEventListener("click", () => command("water", "+"));
+  $("waterSub").addEventListener("click", () => command("water", "-"));
+  $("noteForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const text = $("noteText").value.trim();
+    if (text && (await command("note", text))) { $("noteText").value = ""; toast(L("انتسخ بالحاسبة", "Copied on the PC"), "ok"); }
+  });
+
+  $("toggleBtn").addEventListener("click", () => command("toggle"));
+  $("phases").addEventListener("click", (e) => { const b = e.target.closest("[data-phase]"); if (b) command("phase", b.dataset.phase); });
+  for (const b of document.querySelectorAll("[data-cmd]")) b.addEventListener("click", () => command(b.dataset.cmd));
+  $("addForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const input = $("taskInput");
+    const title = input.value.trim();
+    if (title && (await command("task_add", title))) input.value = "";
+  });
+
+  /* ---------- البدء ---------- */
+
+  applyLang();
+  if (!TOKEN) { showExpired(); return; }
+  go(localStorage.getItem("ft-phone-tab") || "timer");
+  renderRemote();
+  void remoteLoop();
+  setInterval(tick, 250);
+  refreshStatus();
+  setInterval(refreshStatus, 4000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) refreshStatus(); });
+})();
+</script>
+</body>
+</html>

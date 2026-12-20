@@ -1,0 +1,269 @@
+/*
+ * FrameTimer — السكينات
+ * تُفعَّل عبر <html data-skin="..."> وتعيد تعريف متغيرات theme.css فقط.
+ * القاعدة: ألوان مطفية هادئة، لون مميز واحد لكل سكين، بدون نيون.
+ */
+
+/* 0) جمر — الافتراضي: بني دافئ غامق وطماطمي */
+[data-skin='ember'] {
+  --ft-bg-app: #1a1210;
+  --ft-bg-panel: #241915;
+  --ft-bg-surface: rgba(255, 226, 205, 0.045);
+  --ft-bg-elevated: #30231d;
+  --ft-bg-hover: rgba(255, 226, 205, 0.08);
+  --ft-border: rgba(255, 226, 205, 0.1);
+  --ft-border-strong: rgba(255, 226, 205, 0.2);
+  --ft-text: #f6ece4;
+  --ft-text-muted: #c3ad9f;
+  --ft-text-faint: #9a8476;
+  --ft-accent: #f0603a;
+  --ft-accent-soft: rgba(240, 96, 58, 0.15);
+  --ft-accent-fg: #1f0d07;
+  --ft-success: #8cbf7f;
+  --ft-shadow: none;
+  --ft-app-gradient: none;
+}
+
+/* 0ب) نهاري — فاتح */
+[data-skin='paper'] {
+  color-scheme: light;
+  --ft-bg-app: #faf6f2;
+  --ft-bg-panel: #ffffff;
+  --ft-bg-surface: rgba(74, 40, 24, 0.035);
+  --ft-bg-elevated: #ffffff;
+  --ft-bg-hover: rgba(74, 40, 24, 0.07);
+  --ft-bg-well: rgba(74, 40, 24, 0.06);
+  --ft-border: rgba(74, 40, 24, 0.13);
+  --ft-border-strong: rgba(74, 40, 24, 0.26);
+  --ft-text: #2a1c15;
+  --ft-text-muted: #66503f;
+  --ft-text-faint: #806a5b;
+  --ft-accent: #c8401c;
+  --ft-accent-soft: rgba(200, 64, 28, 0.1);
+  --ft-accent-fg: #ffffff;
+  --ft-success: #3f7d3a;
+  --ft-warning: #96660b;
+  --ft-danger: #b5362c;
+  --ft-brand-ae: #5b48d6;
+  --ft-brand-pr: #6a45d8;
+  --ft-brand-dv: #98650f;
+  --ft-brand-cc: #444444;
+  --ft-shadow: 0 1px 2px rgba(74, 40, 24, 0.06);
+  --ft-app-gradient: none;
+}
+
+/* 1) فحم أدوبي */
+[data-skin='adobe-charcoal'] {
+  --ft-bg-app: #1d1d1f;
+  --ft-bg-panel: rgba(38, 38, 40, 0.72);
+  --ft-bg-surface: rgba(255, 255, 255, 0.035);
+  --ft-bg-elevated: #2a2a2d;
+  --ft-bg-hover: rgba(255, 255, 255, 0.06);
+  --ft-border: rgba(255, 255, 255, 0.08);
+  --ft-border-strong: rgba(255, 255, 255, 0.14);
+  --ft-text: #e6e6e6;
+  --ft-text-muted: #a1a1a6;
+  --ft-text-faint: #6e6e73;
+  --ft-accent: #2d8ceb;
+  --ft-accent-soft: rgba(45, 140, 235, 0.14);
+  --ft-accent-fg: #ffffff;
+  --ft-app-gradient: radial-gradient(1200px 600px at 85% -10%, rgba(255, 255, 255, 0.035), transparent 60%);
+}
+
+/* 2) رمادي دافينشي — أزرق-رمادي بارد مثل واجهة Resolve */
+[data-skin='davinci-slate'] {
+  --ft-bg-app: #1b1d21;
+  --ft-bg-panel: rgba(36, 39, 45, 0.74);
+  --ft-bg-surface: rgba(200, 215, 235, 0.035);
+  --ft-bg-elevated: #282c33;
+  --ft-bg-hover: rgba(200, 215, 235, 0.06);
+  --ft-border: rgba(255, 255, 255, 0.08);
+  --ft-border-strong: rgba(255, 255, 255, 0.14);
+  --ft-text: #e3e6ea;
+  --ft-text-muted: #9aa1ab;
+  --ft-text-faint: #69707a;
+  --ft-accent: #e0a24a;
+  --ft-accent-soft: rgba(224, 162, 74, 0.14);
+  --ft-accent-fg: #1b1d21;
+  --ft-app-gradient: radial-gradient(1100px 560px at 10% -10%, rgba(160, 180, 210, 0.04), transparent 60%);
+}
+
+/* 3) أوليد أسود نقي — أسود حقيقي لشاشات OLED */
+[data-skin='pure-oled'] {
+  --ft-bg-app: #000000;
+  --ft-bg-panel: rgba(14, 14, 14, 0.8);
+  --ft-bg-surface: rgba(255, 255, 255, 0.03);
+  --ft-bg-elevated: #121212;
+  --ft-bg-hover: rgba(255, 255, 255, 0.05);
+  --ft-border: rgba(255, 255, 255, 0.08);
+  --ft-border-strong: rgba(255, 255, 255, 0.13);
+  --ft-text: #ededed;
+  --ft-text-muted: #9a9a9a;
+  --ft-text-faint: #5f5f5f;
+  --ft-accent: #e8e8e8;
+  --ft-accent-soft: rgba(232, 232, 232, 0.1);
+  --ft-accent-fg: #000000;
+  --ft-shadow: 0 0 0 transparent;
+  --ft-app-gradient: none;
+}
+
+/* 4) الاستوديو الدافئ — فحمي بني دافئ وإضاءة استوديو خافتة */
+[data-skin='warm-studio'] {
+  --ft-bg-app: #1f1b18;
+  --ft-bg-panel: rgba(42, 36, 32, 0.74);
+  --ft-bg-surface: rgba(255, 235, 215, 0.035);
+  --ft-bg-elevated: #2d2722;
+  --ft-bg-hover: rgba(255, 235, 215, 0.06);
+  --ft-border: rgba(255, 255, 255, 0.08);
+  --ft-border-strong: rgba(255, 255, 255, 0.14);
+  --ft-text: #ece4dc;
+  --ft-text-muted: #ab9f94;
+  --ft-text-faint: #76695e;
+  --ft-accent: #d08b5b;
+  --ft-accent-soft: rgba(208, 139, 91, 0.15);
+  --ft-accent-fg: #1f1b18;
+  --ft-app-gradient: radial-gradient(1100px 600px at 80% -15%, rgba(255, 190, 140, 0.05), transparent 60%);
+}
+
+/* 5) زجاج فضي بارد — فضي فاتح مع زجاج أوضح */
+[data-skin='cool-silver-glass'] {
+  --ft-bg-app: #202327;
+  --ft-bg-panel: rgba(58, 63, 70, 0.55);
+  --ft-bg-surface: rgba(255, 255, 255, 0.05);
+  --ft-bg-elevated: #353a41;
+  --ft-bg-hover: rgba(255, 255, 255, 0.08);
+  --ft-border: rgba(255, 255, 255, 0.08);
+  --ft-border-strong: rgba(255, 255, 255, 0.16);
+  --ft-text: #eef1f4;
+  --ft-text-muted: #aab2bc;
+  --ft-text-faint: #77808b;
+  --ft-accent: #8fb4d9;
+  --ft-accent-soft: rgba(143, 180, 217, 0.16);
+  --ft-accent-fg: #15181c;
+  --ft-app-gradient:
+    radial-gradient(900px 500px at 90% -10%, rgba(200, 220, 240, 0.07), transparent 60%),
+    radial-gradient(700px 400px at 0% 110%, rgba(200, 220, 240, 0.04), transparent 60%);
+}
+
+/* غابة الصبح */
+[data-skin='forest'] {
+  --ft-bg-app: #111814;
+  --ft-bg-panel: color-mix(in srgb, #22302a 62%, #111814);
+  --ft-bg-surface: rgba(205,255,226, 0.04);
+  --ft-bg-elevated: #22302a;
+  --ft-bg-hover: rgba(205,255,226, 0.08);
+  --ft-border: rgba(205,255,226, 0.1);
+  --ft-border-strong: rgba(205,255,226, 0.2);
+  --ft-text: #eaf3ed;
+  --ft-text-muted: #a8bdb0;
+  --ft-text-faint: #7f9688;
+  --ft-accent: #7fc29b;
+  --ft-accent-soft: color-mix(in srgb, #7fc29b 15%, transparent);
+  --ft-accent-fg: #0d1a13;
+  --ft-shadow: none;
+  --ft-app-gradient: radial-gradient(1100px 560px at 85% -10%, color-mix(in srgb, #7fc29b 8%, transparent), transparent 60%);
+}
+
+/* نص الليل */
+[data-skin='midnight'] {
+  --ft-bg-app: #0d1220;
+  --ft-bg-panel: color-mix(in srgb, #1c253a 62%, #0d1220);
+  --ft-bg-surface: rgba(205,220,255, 0.04);
+  --ft-bg-elevated: #1c253a;
+  --ft-bg-hover: rgba(205,220,255, 0.08);
+  --ft-border: rgba(205,220,255, 0.1);
+  --ft-border-strong: rgba(205,220,255, 0.2);
+  --ft-text: #e8edfa;
+  --ft-text-muted: #a5b1cf;
+  --ft-text-faint: #7c89aa;
+  --ft-accent: #8aa8ff;
+  --ft-accent-soft: color-mix(in srgb, #8aa8ff 15%, transparent);
+  --ft-accent-fg: #0b1124;
+  --ft-shadow: none;
+  --ft-app-gradient: radial-gradient(1100px 560px at 85% -10%, color-mix(in srgb, #8aa8ff 8%, transparent), transparent 60%);
+}
+
+/* برقوق */
+[data-skin='plum'] {
+  --ft-bg-app: #19111c;
+  --ft-bg-panel: color-mix(in srgb, #2e2033 62%, #19111c);
+  --ft-bg-surface: rgba(255,215,245, 0.04);
+  --ft-bg-elevated: #2e2033;
+  --ft-bg-hover: rgba(255,215,245, 0.08);
+  --ft-border: rgba(255,215,245, 0.1);
+  --ft-border-strong: rgba(255,215,245, 0.2);
+  --ft-text: #f5eaf3;
+  --ft-text-muted: #c2a9be;
+  --ft-text-faint: #967d92;
+  --ft-accent: #e08fc4;
+  --ft-accent-soft: color-mix(in srgb, #e08fc4 15%, transparent);
+  --ft-accent-fg: #260f1e;
+  --ft-shadow: none;
+  --ft-app-gradient: radial-gradient(1100px 560px at 85% -10%, color-mix(in srgb, #e08fc4 8%, transparent), transparent 60%);
+}
+
+/* ورد الجوري */
+[data-skin='rose'] {
+  --ft-bg-app: #1c1113;
+  --ft-bg-panel: color-mix(in srgb, #352025 62%, #1c1113);
+  --ft-bg-surface: rgba(255,215,222, 0.04);
+  --ft-bg-elevated: #352025;
+  --ft-bg-hover: rgba(255,215,222, 0.08);
+  --ft-border: rgba(255,215,222, 0.1);
+  --ft-border-strong: rgba(255,215,222, 0.2);
+  --ft-text: #f8eaec;
+  --ft-text-muted: #c8a9ae;
+  --ft-text-faint: #9c7e83;
+  --ft-accent: #f08497;
+  --ft-accent-soft: color-mix(in srgb, #f08497 15%, transparent);
+  --ft-accent-fg: #2a0d12;
+  --ft-shadow: none;
+  --ft-app-gradient: radial-gradient(1100px 560px at 85% -10%, color-mix(in srgb, #f08497 8%, transparent), transparent 60%);
+}
+
+/* غروب بغداد */
+[data-skin='sunset'] {
+  --ft-bg-app: #1b1118;
+  --ft-bg-panel: color-mix(in srgb, #35212a 62%, #1b1118);
+  --ft-bg-surface: rgba(255,224,200, 0.04);
+  --ft-bg-elevated: #35212a;
+  --ft-bg-hover: rgba(255,224,200, 0.08);
+  --ft-border: rgba(255,224,200, 0.1);
+  --ft-border-strong: rgba(255,224,200, 0.2);
+  --ft-text: #fbeee2;
+  --ft-text-muted: #ccb0a2;
+  --ft-text-faint: #a08576;
+  --ft-accent: #ffab5c;
+  --ft-accent-soft: color-mix(in srgb, #ffab5c 15%, transparent);
+  --ft-accent-fg: #2b1605;
+  --ft-shadow: none;
+  --ft-app-gradient: radial-gradient(1200px 620px at 85% -10%, rgba(255, 140, 70, 0.16), transparent 60%), radial-gradient(900px 500px at 5% 110%, rgba(150, 70, 160, 0.14), transparent 60%);
+}
+
+/* رملي — فاتح ثاني */
+[data-skin='sand'] {
+  color-scheme: light;
+  --ft-bg-app: #efe6d6;
+  --ft-bg-panel: #f8f2e7;
+  --ft-bg-surface: rgba(70, 50, 20, 0.04);
+  --ft-bg-elevated: #fbf7ee;
+  --ft-bg-hover: rgba(70, 50, 20, 0.08);
+  --ft-bg-well: rgba(70, 50, 20, 0.07);
+  --ft-border: rgba(70, 50, 20, 0.15);
+  --ft-border-strong: rgba(70, 50, 20, 0.28);
+  --ft-text: #2b2417;
+  --ft-text-muted: #5f5440;
+  --ft-text-faint: #766a53;
+  --ft-accent: #1f6f5c;
+  --ft-accent-soft: rgba(31, 111, 92, 0.12);
+  --ft-accent-fg: #ffffff;
+  --ft-success: #3f7d3a;
+  --ft-warning: #8a5d08;
+  --ft-danger: #b5362c;
+  --ft-brand-ae: #5b48d6;
+  --ft-brand-pr: #6a45d8;
+  --ft-brand-dv: #98650f;
+  --ft-brand-cc: #444444;
+  --ft-shadow: 0 1px 2px rgba(70, 50, 20, 0.07);
+  --ft-app-gradient: none;
+}
