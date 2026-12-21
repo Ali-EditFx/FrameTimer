@@ -60,6 +60,9 @@ const MAX_TRANSACTIONS = 200;
 const MAX_GRANTS = 4000;
 const MAX_REWARDED_TASKS = 1000;
 
+/** نقاط الترتيب: كل ما كسبته ناقص خصومات كسر القفل. الصرف على الجوائز لا يُنقصها */
+export const leaderboardScore = (s: Pick<GamificationState, 'totalEarned' | 'penalties'>): number => Math.max(0, s.totalEarned - (s.penalties ?? 0));
+
 export function streakMultiplier(streakDays: number): number {
   if (streakDays >= 7) return 1.5;
   if (streakDays >= 3) return 1.2;
@@ -135,6 +138,8 @@ export const useGamificationStore = create<GamificationStore>()(
           points: s.points + applied,
           // الراجع مو كسب جديد
           totalEarned: s.totalEarned + (reason === 'refund' ? 0 : Math.max(0, applied)),
+          // الخصم يُحسب على الترتيب حتى لو الرصيد صفر
+          penalties: (s.penalties ?? 0) + ((reason === 'violation' || reason === 'emergency_exit') && rounded < 0 ? -rounded : 0),
           transactions: [tx, ...s.transactions].slice(0, MAX_TRANSACTIONS),
         });
         if (!silent) {
@@ -261,6 +266,7 @@ export const useGamificationStore = create<GamificationStore>()(
           const { streakBefore } = tx;
           set((s) => ({
             transactions: s.transactions.map((t) => (t.id === id ? { ...t, undone: true } : t)),
+            penalties: Math.max(0, (s.penalties ?? 0) - (tx.reason === 'violation' ? VIOLATION_PENALTY_POINTS : tx.reason === 'emergency_exit' && tx.amount < 0 ? EMERGENCY_EXIT_PENALTY_POINTS : 0)),
             // السلسلة ترجع، وإذا اشتغل بعدها نفس اليوم يبقى الأكبر
             ...(streakBefore ? { streakDays: Math.max(streakBefore.days, s.streakDays), lastStreakDate: [streakBefore.date, s.lastStreakDate].filter(Boolean).sort().at(-1) } : {}),
           }));
@@ -365,6 +371,7 @@ export const useGamificationStore = create<GamificationStore>()(
       partialize: (s): GamificationState => ({
         points: s.points,
         totalEarned: s.totalEarned,
+        penalties: s.penalties ?? 0,
         streakDays: s.streakDays,
         lastStreakDate: s.lastStreakDate,
         unlockedItemIds: s.unlockedItemIds,

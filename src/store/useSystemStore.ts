@@ -6,6 +6,8 @@ import { persistStorage } from './storage';
 
 interface SystemState {
   crashReports: boolean;
+  /** عدّاد استخدام مجهول (رقم عشوائي + الإصدار، مرة باليوم) */
+  usagePing: boolean;
   backupDir: string;
   backupDay: string;
   /** أيام مختلفة انفتح بيها البرنامج */
@@ -21,6 +23,7 @@ export const useSystemStore = create<SystemState>()(
   persist(
     (set) => ({
       crashReports: true,
+      usagePing: true,
       backupDir: '',
       backupDay: '',
       daysUsed: 0,
@@ -33,7 +36,7 @@ export const useSystemStore = create<SystemState>()(
     {
       name: 'ft-system-v1',
       storage: persistStorage<Partial<SystemState>>(),
-      partialize: ({ crashReports, backupDir, backupDay, daysUsed, lastDay, starAsked, skipVersion }) => ({ crashReports, backupDir, backupDay, daysUsed, lastDay, starAsked, skipVersion }),
+      partialize: ({ crashReports, usagePing, backupDir, backupDay, daysUsed, lastDay, starAsked, skipVersion }) => ({ crashReports, usagePing, backupDir, backupDay, daysUsed, lastDay, starAsked, skipVersion }),
     },
   ),
 );

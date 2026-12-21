@@ -27,6 +27,8 @@ assert.equal(total(swim), total(plan));
 // Mifflin–St Jeor: رجل 80كغ 180سم 30 سنة = 1780
 assert.equal(m.dailyCalories({ weight: 80, height: 180, age: 30, sex: 'male', activity: 1.2 }), 2140);
 assert.equal(m.dailyCalories({ activity: 1.2 }), null);
+assert.equal(m.dailyCalories({ weight: 80, height: 180, age: 30, sex: 'male', activity: 1.2, weightGoal: 'lose' }), 1500); // 2142−700 تحت الحد الأدنى
+assert.equal(m.dailyCalories({ weight: 107, height: 173, age: 20, sex: 'male', activity: 1.2, weightGoal: 'lose' }), 1770); // 2467−700
 
 // مواقيت بغداد: مرتبة، والجاية بعد العشاء = فجر باجر
 const cfg = { place: m.PLACES[0], method: 'MuslimWorldLeague', hanafi: false, offsets: { fajr: 0, dhuhr: 0, asr: 0, maghrib: 0, isha: 0 } };

@@ -185,7 +185,8 @@ function applyProductionCsp(): void {
     "media-src 'self' data: blob: file: https://cdn.mp3quran.net http://localhost:* http://127.0.0.1:*",
     "font-src 'self' data:",
     // الخادم المحلي على أي منفذ loopback (المنفذ قابل للتغيير من الإعدادات)
-    "connect-src 'self' http://localhost:* http://127.0.0.1:* ws://localhost:* ws://127.0.0.1:*",
+    // geocoding-api.open-meteo.com: البحث عن المدينة بالاسم (يُرسل اسم المدينة فقط)
+    "connect-src 'self' https://geocoding-api.open-meteo.com https://api.alquran.cloud https://www.mp3quran.net https://mp3quran.net https://frametimer-leaderboard.alieditfx.workers.dev http://localhost:* http://127.0.0.1:* ws://localhost:* ws://127.0.0.1:*",
   ].join('; ');
   session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
     callback({

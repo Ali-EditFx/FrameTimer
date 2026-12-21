@@ -45,7 +45,9 @@ export function VoiceTaskModal({ open, onClose }: VoiceTaskModalProps) {
 }
 
 function VoiceTaskModalBody({ onClose }: { onClose(): void }) {
-  const recorder = useVoiceRecorder();
+  // توقف التسجيل وحده عند الحد ⇒ يكمل التفريغ مثل الإيقاف اليدوي
+  const autoRef = useRef<(b: Blob) => void>(() => undefined);
+  const recorder = useVoiceRecorder({ onAutoStop: (b) => autoRef.current(b) });
   const project = useProjectStore(selectActiveProject);
   const createProject = useProjectStore((s) => s.createProject);
   const addTasks = useTaskStore((s) => s.addTasks);
@@ -86,8 +88,8 @@ function VoiceTaskModalBody({ onClose }: { onClose(): void }) {
 
   /* ---------- التسجيل ---------- */
 
-  const stopAndTranscribe = async () => {
-    const blob = await recorder.stop();
+  const stopAndTranscribe = async (given?: Blob) => {
+    const blob = given ?? (await recorder.stop());
     if (!blob || blob.size < 1200) {
       setInfo(tr('التسجيل قصير جداً — حاول مرة ثانية'));
       return;
@@ -122,6 +124,7 @@ function VoiceTaskModalBody({ onClose }: { onClose(): void }) {
       setPhase('type');
     }
   };
+  autoRef.current = (b) => void stopAndTranscribe(b);
 
   /* ---------- الكتابة / إعادة التحليل ---------- */
 
@@ -198,7 +201,7 @@ function VoiceTaskModalBody({ onClose }: { onClose(): void }) {
               {formatClock(recorder.elapsedMs)}
             </span>
             {recording ? (
-              <button type="button" className="ft-btn ft-btn-primary h-12! min-w-44 text-[14px]!" onClick={stopAndTranscribe}>
+              <button type="button" className="ft-btn ft-btn-primary h-12! min-w-44 text-[14px]!" onClick={() => void stopAndTranscribe()}>
                 <Square size={15} strokeWidth={2} />
                 {tr('إنهاء وتحليل')}
               </button>

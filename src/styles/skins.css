@@ -267,3 +267,231 @@
   --ft-shadow: 0 1px 2px rgba(70, 50, 20, 0.07);
   --ft-app-gradient: none;
 }
+
+/* محيط عميق */
+[data-skin='ocean-deep'] {
+  --ft-bg-app: #0b1618;
+  --ft-bg-panel: color-mix(in srgb, #1b2c30 62%, #0b1618);
+  --ft-bg-surface: rgba(200,245,250, 0.04);
+  --ft-bg-elevated: #1b2c30;
+  --ft-bg-hover: rgba(200,245,250, 0.08);
+  --ft-border: rgba(200,245,250, 0.1);
+  --ft-border-strong: rgba(200,245,250, 0.2);
+  --ft-text: #e6f4f5;
+  --ft-text-muted: #a3c2c5;
+  --ft-text-faint: #7a9a9d;
+  --ft-accent: #4fc3c9;
+  --ft-accent-soft: color-mix(in srgb, #4fc3c9 15%, transparent);
+  --ft-accent-fg: #062022;
+  --ft-shadow: none;
+  --ft-app-gradient: radial-gradient(1100px 560px at 85% -10%, color-mix(in srgb, #4fc3c9 8%, transparent), transparent 60%);
+}
+
+/* زيتون */
+[data-skin='olive'] {
+  --ft-bg-app: #14150e;
+  --ft-bg-panel: color-mix(in srgb, #272a1c 62%, #14150e);
+  --ft-bg-surface: rgba(240,245,210, 0.04);
+  --ft-bg-elevated: #272a1c;
+  --ft-bg-hover: rgba(240,245,210, 0.08);
+  --ft-border: rgba(240,245,210, 0.1);
+  --ft-border-strong: rgba(240,245,210, 0.2);
+  --ft-text: #eff1e4;
+  --ft-text-muted: #b5b99d;
+  --ft-text-faint: #8a8e73;
+  --ft-accent: #b5c25a;
+  --ft-accent-soft: color-mix(in srgb, #b5c25a 15%, transparent);
+  --ft-accent-fg: #1a1d07;
+  --ft-shadow: none;
+  --ft-app-gradient: radial-gradient(1100px 560px at 85% -10%, color-mix(in srgb, #b5c25a 8%, transparent), transparent 60%);
+}
+
+/* نحاس */
+[data-skin='copper'] {
+  --ft-bg-app: #17110d;
+  --ft-bg-panel: color-mix(in srgb, #2c211a 62%, #17110d);
+  --ft-bg-surface: rgba(255,225,200, 0.04);
+  --ft-bg-elevated: #2c211a;
+  --ft-bg-hover: rgba(255,225,200, 0.08);
+  --ft-border: rgba(255,225,200, 0.1);
+  --ft-border-strong: rgba(255,225,200, 0.2);
+  --ft-text: #f6ece4;
+  --ft-text-muted: #c4ad9c;
+  --ft-text-faint: #998372;
+  --ft-accent: #d98a52;
+  --ft-accent-soft: color-mix(in srgb, #d98a52 15%, transparent);
+  --ft-accent-fg: #23120a;
+  --ft-shadow: none;
+  --ft-app-gradient: radial-gradient(1100px 560px at 85% -10%, color-mix(in srgb, #d98a52 8%, transparent), transparent 60%);
+}
+
+/* كرز */
+[data-skin='cherry'] {
+  --ft-bg-app: #1a0e10;
+  --ft-bg-panel: color-mix(in srgb, #31191d 62%, #1a0e10);
+  --ft-bg-surface: rgba(255,210,215, 0.04);
+  --ft-bg-elevated: #31191d;
+  --ft-bg-hover: rgba(255,210,215, 0.08);
+  --ft-border: rgba(255,210,215, 0.1);
+  --ft-border-strong: rgba(255,210,215, 0.2);
+  --ft-text: #f7e9eb;
+  --ft-text-muted: #c7a2a8;
+  --ft-text-faint: #9a7a80;
+  --ft-accent: #e86a7c;
+  --ft-accent-soft: color-mix(in srgb, #e86a7c 15%, transparent);
+  --ft-accent-fg: #2a0a10;
+  --ft-shadow: none;
+  --ft-app-gradient: radial-gradient(1100px 560px at 85% -10%, color-mix(in srgb, #e86a7c 8%, transparent), transparent 60%);
+}
+
+/* خزامى */
+[data-skin='lavender'] {
+  --ft-bg-app: #15131d;
+  --ft-bg-panel: color-mix(in srgb, #272336 62%, #15131d);
+  --ft-bg-surface: rgba(230,220,255, 0.04);
+  --ft-bg-elevated: #272336;
+  --ft-bg-hover: rgba(230,220,255, 0.08);
+  --ft-border: rgba(230,220,255, 0.1);
+  --ft-border-strong: rgba(230,220,255, 0.2);
+  --ft-text: #efecf8;
+  --ft-text-muted: #b3abcc;
+  --ft-text-faint: #8a82a3;
+  --ft-accent: #a99bf0;
+  --ft-accent-soft: color-mix(in srgb, #a99bf0 15%, transparent);
+  --ft-accent-fg: #171230;
+  --ft-shadow: none;
+  --ft-app-gradient: radial-gradient(1100px 560px at 85% -10%, color-mix(in srgb, #a99bf0 8%, transparent), transparent 60%);
+}
+
+/* غرافيت وليموني */
+[data-skin='graphite-lime'] {
+  --ft-bg-app: #121314;
+  --ft-bg-panel: color-mix(in srgb, #232527 62%, #121314);
+  --ft-bg-surface: rgba(230,240,230, 0.04);
+  --ft-bg-elevated: #232527;
+  --ft-bg-hover: rgba(230,240,230, 0.08);
+  --ft-border: rgba(230,240,230, 0.1);
+  --ft-border-strong: rgba(230,240,230, 0.2);
+  --ft-text: #ececec;
+  --ft-text-muted: #a9adaa;
+  --ft-text-faint: #808481;
+  --ft-accent: #a6e05a;
+  --ft-accent-soft: color-mix(in srgb, #a6e05a 15%, transparent);
+  --ft-accent-fg: #172206;
+  --ft-shadow: none;
+  --ft-app-gradient: radial-gradient(1100px 560px at 85% -10%, color-mix(in srgb, #a6e05a 8%, transparent), transparent 60%);
+}
+
+/* ليل الصحراء */
+[data-skin='desert-night'] {
+  --ft-bg-app: #18140f;
+  --ft-bg-panel: color-mix(in srgb, #2d261d 62%, #18140f);
+  --ft-bg-surface: rgba(255,235,205, 0.04);
+  --ft-bg-elevated: #2d261d;
+  --ft-bg-hover: rgba(255,235,205, 0.08);
+  --ft-border: rgba(255,235,205, 0.1);
+  --ft-border-strong: rgba(255,235,205, 0.2);
+  --ft-text: #f4ede2;
+  --ft-text-muted: #c2b49c;
+  --ft-text-faint: #978a74;
+  --ft-accent: #e2b65c;
+  --ft-accent-soft: color-mix(in srgb, #e2b65c 15%, transparent);
+  --ft-accent-fg: #241a05;
+  --ft-shadow: none;
+  --ft-app-gradient: radial-gradient(1100px 560px at 85% -10%, color-mix(in srgb, #e2b65c 8%, transparent), transparent 60%);
+}
+
+/* قطبي */
+[data-skin='arctic'] {
+  --ft-bg-app: #0f141a;
+  --ft-bg-panel: color-mix(in srgb, #1e2731 62%, #0f141a);
+  --ft-bg-surface: rgba(215,232,255, 0.04);
+  --ft-bg-elevated: #1e2731;
+  --ft-bg-hover: rgba(215,232,255, 0.08);
+  --ft-border: rgba(215,232,255, 0.1);
+  --ft-border-strong: rgba(215,232,255, 0.2);
+  --ft-text: #e9f0f8;
+  --ft-text-muted: #a7b5c6;
+  --ft-text-faint: #7e8c9d;
+  --ft-accent: #7cc4f2;
+  --ft-accent-soft: color-mix(in srgb, #7cc4f2 15%, transparent);
+  --ft-accent-fg: #06192a;
+  --ft-shadow: none;
+  --ft-app-gradient: radial-gradient(1100px 560px at 85% -10%, color-mix(in srgb, #7cc4f2 8%, transparent), transparent 60%);
+}
+
+/* فيروزي */
+[data-skin='teal'] {
+  --ft-bg-app: #0d1716;
+  --ft-bg-panel: color-mix(in srgb, #1b2d2a 62%, #0d1716);
+  --ft-bg-surface: rgba(205,255,240, 0.04);
+  --ft-bg-elevated: #1b2d2a;
+  --ft-bg-hover: rgba(205,255,240, 0.08);
+  --ft-border: rgba(205,255,240, 0.1);
+  --ft-border-strong: rgba(205,255,240, 0.2);
+  --ft-text: #e6f5f1;
+  --ft-text-muted: #a0c4bb;
+  --ft-text-faint: #789b92;
+  --ft-accent: #3ecfa9;
+  --ft-accent-soft: color-mix(in srgb, #3ecfa9 15%, transparent);
+  --ft-accent-fg: #04211a;
+  --ft-shadow: none;
+  --ft-app-gradient: radial-gradient(1100px 560px at 85% -10%, color-mix(in srgb, #3ecfa9 8%, transparent), transparent 60%);
+}
+
+/* قهوة */
+[data-skin='coffee'] {
+  --ft-bg-app: #16110e;
+  --ft-bg-panel: color-mix(in srgb, #2a201b 62%, #16110e);
+  --ft-bg-surface: rgba(250,228,210, 0.04);
+  --ft-bg-elevated: #2a201b;
+  --ft-bg-hover: rgba(250,228,210, 0.08);
+  --ft-border: rgba(250,228,210, 0.1);
+  --ft-border-strong: rgba(250,228,210, 0.2);
+  --ft-text: #f3ebe5;
+  --ft-text-muted: #bfaa9b;
+  --ft-text-faint: #948072;
+  --ft-accent: #c69c6d;
+  --ft-accent-soft: color-mix(in srgb, #c69c6d 15%, transparent);
+  --ft-accent-fg: #201407;
+  --ft-shadow: none;
+  --ft-app-gradient: radial-gradient(1100px 560px at 85% -10%, color-mix(in srgb, #c69c6d 8%, transparent), transparent 60%);
+}
+
+/* عاصفة */
+[data-skin='storm'] {
+  --ft-bg-app: #111318;
+  --ft-bg-panel: color-mix(in srgb, #22262f 62%, #111318);
+  --ft-bg-surface: rgba(220,228,245, 0.04);
+  --ft-bg-elevated: #22262f;
+  --ft-bg-hover: rgba(220,228,245, 0.08);
+  --ft-border: rgba(220,228,245, 0.1);
+  --ft-border-strong: rgba(220,228,245, 0.2);
+  --ft-text: #e9ecf3;
+  --ft-text-muted: #a8aebd;
+  --ft-text-faint: #7f8595;
+  --ft-accent: #9fb0d0;
+  --ft-accent-soft: color-mix(in srgb, #9fb0d0 15%, transparent);
+  --ft-accent-fg: #141a28;
+  --ft-shadow: none;
+  --ft-app-gradient: radial-gradient(1100px 560px at 85% -10%, color-mix(in srgb, #9fb0d0 8%, transparent), transparent 60%);
+}
+
+/* زمرد */
+[data-skin='emerald'] {
+  --ft-bg-app: #0c1510;
+  --ft-bg-panel: color-mix(in srgb, #1a2c20 62%, #0c1510);
+  --ft-bg-surface: rgba(200,255,220, 0.04);
+  --ft-bg-elevated: #1a2c20;
+  --ft-bg-hover: rgba(200,255,220, 0.08);
+  --ft-border: rgba(200,255,220, 0.1);
+  --ft-border-strong: rgba(200,255,220, 0.2);
+  --ft-text: #e5f5ea;
+  --ft-text-muted: #9fc4ab;
+  --ft-text-faint: #779b83;
+  --ft-accent: #3fbf6f;
+  --ft-accent-soft: color-mix(in srgb, #3fbf6f 15%, transparent);
+  --ft-accent-fg: #042010;
+  --ft-shadow: none;
+  --ft-app-gradient: radial-gradient(1100px 560px at 85% -10%, color-mix(in srgb, #3fbf6f 8%, transparent), transparent 60%);
+}

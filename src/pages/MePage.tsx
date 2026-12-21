@@ -5,7 +5,7 @@ import { Card, PageHeader, Pills, Stepper } from '@/components/ui';
 import { CountUp } from '@/components/CountUp';
 import { k, lang, locale, tr } from '@/lib/i18n';
 import { todayKey } from '@/store/storage';
-import { dailyCalories, habitsFor, HABIT_IDEAS, newLifeId, useLifeStore, waterGoal, type Activity, type Role, type Sex } from '@/store/useLifeStore';
+import { dailyCalories, habitsFor, HABIT_IDEAS, newLifeId, useLifeStore, waterGoal, type Activity, type Role, type Sex, type WeightGoal } from '@/store/useLifeStore';
 import { useFaithStore } from '@/store/useFaithStore';
 
 export const ROLES: Array<{ id: Role; label: string }> = [
@@ -13,12 +13,18 @@ export const ROLES: Array<{ id: Role; label: string }> = [
   { id: 'freelancer', label: k('فريلانسر') },
   { id: 'job', label: k('موظف') },
   { id: 'student', label: k('طالب') },
+  { id: 'athlete', label: k('رياضي') },
 ];
 const ACTIVITY: Array<{ id: string; label: string }> = [
-  { id: '1.2', label: k('أغلبه كعدة') },
-  { id: '1.375', label: k('شوية حركة') },
+  { id: '1.2', label: k('أغلب يومي جلوس') },
+  { id: '1.375', label: k('حركة خفيفة') },
   { id: '1.55', label: k('رياضة 3-5 أيام') },
   { id: '1.725', label: k('رياضة كل يوم') },
+];
+const WEIGHT_GOALS: Array<{ id: WeightGoal; label: string }> = [
+  { id: 'keep', label: k('الحفاظ على وزني') },
+  { id: 'lose', label: k('إنقاص الوزن (−700 سعرة)') },
+  { id: 'gain', label: k('زيادة الوزن (+300 سعرة)') },
 ];
 const SOURCES = [
   { label: k('المي: هيئة سلامة الغذاء الأوروبية EFSA'), url: 'https://www.efsa.europa.eu/en/press/news/nda100326' },
@@ -27,6 +33,25 @@ const SOURCES = [
 ];
 export const lastDays = (n: number): string[] => Array.from({ length: n }, (_, i) => todayKey(new Date(Date.now() - (n - 1 - i) * 86_400_000)));
 const dayLetter = (d: string) => new Intl.DateTimeFormat(locale, { weekday: lang === 'ar' ? 'long' : 'short' }).format(new Date(`${d}T12:00`)).replace(/^ال/, '');
+
+/** شربت بدون كلاص: كمية تقريبية باللتر */
+function WaterAmount({ onAdd }: { onAdd(ml: number): void }) {
+  const [liters, setLiters] = useState('');
+  return (
+    <form className="flex flex-wrap items-center gap-1.5" onSubmit={(e) => (e.preventDefault(), +liters > 0 && (onAdd(Math.round(Math.min(5, +liters) * 1000)), setLiters('')))}>
+      <span className="text-muted text-[12.5px]">{tr('شربت تقريباً:')}</span>
+      {[0.5, 1, 1.5, 2].map((l) => (
+        <button key={l} type="button" className="ft-chip hover:bg-hover" onClick={() => onAdd(l * 1000)}>
+          {tr('{0} لتر', l)}
+        </button>
+      ))}
+      <input className="ft-input h-8! w-20!" type="number" min={0.1} max={5} step={0.1} value={liters} placeholder={tr('لتر')} aria-label={tr('كمية الماء باللتر')} onChange={(e) => setLiters(e.target.value)} />
+      <button type="submit" className="ft-btn h-8!" disabled={!(+liters > 0)}>
+        <Plus size={14} />
+      </button>
+    </form>
+  );
+}
 
 function WaterCard() {
   const { water, cupMl, addWater, setCup, profile } = useLifeStore();
@@ -68,6 +93,7 @@ function WaterCard() {
           </label>
         </div>
       </div>
+      <WaterAmount onAdd={addWater} />
       <div className="flex h-12 items-end gap-1.5" aria-hidden>
         {lastDays(7).map((d) => (
           <span key={d} className="flex flex-1 flex-col items-center gap-1">
@@ -97,6 +123,9 @@ function FoodCard() {
           {need ? ` / ${need}` : ''} {tr('سعرة')}
         </span>
       </div>
+      {need !== null && profile.weightGoal && profile.weightGoal !== 'keep' && (
+        <p className="text-muted text-[12.5px]">{profile.weightGoal === 'lose' ? tr('هدفك إنقاص الوزن، فاحتياجك محسوب بنقص 700 سعرة يومياً.') : tr('هدفك زيادة الوزن، فاحتياجك محسوب بزيادة 300 سعرة يومياً.')}</p>
+      )}
       {need === null && <p className="text-faint text-[12.5px]">{tr('كمّل العمر والوزن والطول والجنس جوه حتى نحسبلك احتياجك التقديري.')}</p>}
       <form
         className="flex gap-2"
@@ -228,12 +257,22 @@ export function ProfileForm() {
         <Field label={tr('العمر')}>{number('age', 5, 110)}</Field>
         <Field label={tr('الوزن (كغم)')}>{number('weight', 20, 400)}</Field>
         <Field label={tr('الطول (سم)')}>{number('height', 80, 250)}</Field>
-        <Field label={tr('تكعد عادةً')}>
-          <input className="ft-input" type="time" value={p.wake} onChange={(e) => e.target.value && setProfile({ wake: e.target.value })} />
+        <Field label={tr('نومك')}>
+          <select className="ft-input" value={p.sleepIrregular ? 'irregular' : 'regular'} onChange={(e) => setProfile({ sleepIrregular: e.target.value === 'irregular' })}>
+            <option value="regular">{tr('منتظم')}</option>
+            <option value="irregular">{tr('غير منتظم / أسهر كثيراً')}</option>
+          </select>
         </Field>
-        <Field label={tr('تنام عادةً')}>
-          <input className="ft-input" type="time" value={p.sleep} onChange={(e) => e.target.value && setProfile({ sleep: e.target.value })} />
-        </Field>
+        {!p.sleepIrregular && (
+          <>
+            <Field label={tr('تستيقظ عادةً')}>
+              <input className="ft-input" type="time" value={p.wake} onChange={(e) => e.target.value && setProfile({ wake: e.target.value })} />
+            </Field>
+            <Field label={tr('تنام عادةً')}>
+              <input className="ft-input" type="time" value={p.sleep} onChange={(e) => e.target.value && setProfile({ sleep: e.target.value })} />
+            </Field>
+          </>
+        )}
         <Field label={tr('الجنس (لحساب السعرات)')}>
           <select className="ft-input" value={p.sex ?? ''} onChange={(e) => setProfile({ sex: (e.target.value || undefined) as Sex | undefined })}>
             <option value="">—</option>
@@ -250,8 +289,18 @@ export function ProfileForm() {
             ))}
           </select>
         </Field>
+        <Field label={tr('هدفك من الوزن')}>
+          <select className="ft-input" value={p.weightGoal ?? 'keep'} onChange={(e) => setProfile({ weightGoal: e.target.value as WeightGoal })}>
+            {WEIGHT_GOALS.map((g) => (
+              <option key={g.id} value={g.id}>
+                {tr(g.label)}
+              </option>
+            ))}
+          </select>
+        </Field>
       </div>
-      <div className="flex flex-wrap items-center gap-2" role="group" aria-label={tr('شنو تسوي؟')}>
+      <span className="text-muted text-[12.5px]">{tr('ماذا تعمل؟ (يمكنك اختيار أكثر من واحد)')}</span>
+      <div className="flex flex-wrap items-center gap-2" role="group" aria-label={tr('ماذا تعمل؟ (يمكنك اختيار أكثر من واحد)')}>
         {ROLES.map((r) => {
           const on = roles.includes(r.id);
           return (

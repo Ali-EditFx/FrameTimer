@@ -51,6 +51,22 @@ const ownModels = () => path.join(app.getPath('userData'), 'ai', 'models');
 let download: { id: string; done: number; total: number } | undefined;
 let downloadAbort: AbortController | null = null;
 
+/** موديلات اختارها المستخدم من أي مكان بالجهاز (ملف gguf) */
+const customFile = () => path.join(app.getPath('userData'), 'ai', 'custom-models.json');
+function customModels(): string[] {
+  try {
+    const list = JSON.parse(fs.readFileSync(customFile(), 'utf8')) as unknown;
+    return Array.isArray(list) ? list.filter((f): f is string => typeof f === 'string' && f.toLowerCase().endsWith('.gguf') && fs.existsSync(f)) : [];
+  } catch {
+    return [];
+  }
+}
+export function addCustomModel(file: string): void {
+  const list = [...new Set([...customModels(), file])];
+  fs.mkdirSync(path.dirname(customFile()), { recursive: true });
+  fs.writeFileSync(customFile(), JSON.stringify(list), 'utf8');
+}
+
 const isExtra = (f: string) => /^(mmproj|mtp)-/i.test(path.basename(f));
 /** «gemma-4-12B-it-uncensored-heretic.Q6_K» → «gemma-4-12b» حتى نلكي ملف الصور المناسب */
 const family = (f: string) => path.basename(f).toLowerCase().match(/^(?:mmproj-)?([a-z]+-?[\d.]+-?\d+b)/)?.[1];
@@ -81,8 +97,7 @@ function modelRoots(): string[] {
 }
 
 export function listModels(): Array<{ path: string; name: string; sizeGb: number }> {
-  return modelRoots()
-    .flatMap((r) => ggufIn(r))
+  return [...new Set([...modelRoots().flatMap((r) => ggufIn(r)), ...customModels()])]
     .filter((f) => !isExtra(f))
     .map((f) => ({ path: f, name: path.basename(f, '.gguf'), sizeGb: Math.round((fs.statSync(f).size / 1e9) * 10) / 10 }));
 }
@@ -98,7 +113,7 @@ function bestInstalled(models: string[]): string | undefined {
 }
 
 function findModel(): { model?: string; mmproj?: string } {
-  const all = modelRoots().flatMap((r) => ggufIn(r));
+  const all = [...new Set([...modelRoots().flatMap((r) => ggufIn(r)), ...customModels()])];
   const models = all.filter((f) => !isExtra(f));
   const model = chosenModel && models.includes(chosenModel) ? chosenModel : bestInstalled(models);
   if (!model) return {};

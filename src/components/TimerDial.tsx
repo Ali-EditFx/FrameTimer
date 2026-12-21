@@ -375,6 +375,45 @@ export function PresetBar() {
   );
 }
 
+/** مدد جاهزة تُختار من صفحة المؤقت مباشرة: تحوّل إلى الوضع المخصص وتغيّر مدة التركيز */
+const QUICK_MINUTES = [5, 10, 20, 25, 40, 60, 120, 180];
+export function QuickDurations() {
+  const presetId = useTimerStore((s) => s.presetId);
+  const focus = useTimerStore((s) => s.customFocusMinutes);
+  const brk = useTimerStore((s) => s.customBreakMinutes);
+  const status = useTimerStore((s) => s.status);
+  const running = status !== 'idle';
+  const pick = (m: number) => {
+    const st = useTimerStore.getState();
+    if (st.presetId !== 'custom' && !st.selectPreset('custom')) return;
+    st.setCustomDurations(m, brk);
+  };
+  return (
+    <div className="flex flex-col gap-1.5">
+      <span className="ft-section-title">{tr('مدة التركيز')}</span>
+      <div className="grid grid-cols-4 gap-1.5" role="radiogroup" aria-label={tr('مدة التركيز')}>
+        {QUICK_MINUTES.map((m) => {
+          const on = presetId === 'custom' && focus === m;
+          return (
+            <button
+              key={m}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              disabled={running}
+              title={running ? tr('أعد ضبط المؤقت للتبديل') : undefined}
+              onClick={() => pick(m)}
+              className={`ft-mono rounded-lg border px-1 py-1.5 text-[12px] transition disabled:opacity-40 ${on ? 'border-accent bg-accent/15 text-accent' : 'border-line hover:border-accent/50'}`}
+            >
+              {m < 60 ? `${m} ${tr('د')}` : `${m / 60} ${tr('س')}`}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 export function CustomDurations() {
   const focus = useTimerStore((s) => s.customFocusMinutes);
   const brk = useTimerStore((s) => s.customBreakMinutes);

@@ -15,25 +15,30 @@ interface UiState {
   motion: Motion;
   navOpen: boolean;
   hidden: Page[];
+  /** شاهد الجولة التعريفية أو تخطاها */
+  toured: boolean;
+  /** الجولة ظاهرة الآن (لا تُحفظ) */
+  touring: boolean;
   set(p: Partial<Omit<UiState, 'set' | 'togglePage' | 'reset'>>): void;
   togglePage(p: Page): void;
   reset(): void;
 }
 
-const DEFAULTS = { accent: '', zoom: 1, radius: 16, compact: false, glass: true, motion: 'full' as Motion, navOpen: true, hidden: [] as Page[] };
+const DEFAULTS = { accent: '', zoom: 1, radius: 16, compact: false, glass: true, motion: 'full' as Motion, navOpen: true, hidden: [] as Page[], toured: false };
 
 export const useUiStore = create<UiState>()(
   persist(
     (set) => ({
       ...DEFAULTS,
+      touring: false,
       set: (p) => set(p),
       togglePage: (p) => set((s) => ({ hidden: s.hidden.includes(p) ? s.hidden.filter((x) => x !== p) : [...s.hidden, p] })),
-      reset: () => set(DEFAULTS),
+      reset: () => set({ ...DEFAULTS, toured: true }),
     }),
     {
       name: 'ft-ui-v1',
       storage: persistStorage<typeof DEFAULTS>(),
-      partialize: ({ accent, zoom, radius, compact, glass, motion, navOpen, hidden }) => ({ accent, zoom, radius, compact, glass, motion, navOpen, hidden }),
+      partialize: ({ accent, zoom, radius, compact, glass, motion, navOpen, hidden, toured }) => ({ accent, zoom, radius, compact, glass, motion, navOpen, hidden, toured }),
     },
   ),
 );

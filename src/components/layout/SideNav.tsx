@@ -1,5 +1,5 @@
 /** التنقل الجانبي: ينطوي لأيقونات، وكل صفحة تكدر تخفيها من الإعدادات ← الشكل. */
-import { BarChart3, BookHeart, CalendarCheck, CalendarClock, FileText, Gift, HeartHandshake, Images, ListChecks, MessageCircle, PanelRightClose, PanelRightOpen, Search, Smartphone, Timer, Undo2, UserRound } from 'lucide-react';
+import { BarChart3, BookHeart, CalendarCheck, CalendarClock, FileText, Gift, HeartHandshake, Images, NotebookPen, Trophy, ListChecks, MessageCircle, PanelRightClose, PanelRightOpen, Search, Smartphone, Timer, Undo2, UserRound } from 'lucide-react';
 import { k, tr } from '@/lib/i18n';
 import { useAppStore, type Page } from '@/store/useAppStore';
 import { useFaithStore } from '@/store/useFaithStore';
@@ -17,8 +17,10 @@ export const NAV: Array<{ id: Page; label: string; Icon: typeof Timer; group: nu
   { id: 'faith', label: k('ديني'), Icon: BookHeart, group: 1 },
   { id: 'calm', label: k('الهدوء'), Icon: HeartHandshake, group: 1 },
   { id: 'rewards', label: k('الجوائز'), Icon: Gift, group: 1 },
+  { id: 'leaderboard', label: k('المتصدرون'), Icon: Trophy, group: 1 },
   { id: 'reports', label: k('التقارير'), Icon: BarChart3, group: 1 },
   { id: 'album', label: k('الألبوم'), Icon: Images, group: 2 },
+  { id: 'notebook', label: k('دفترك'), Icon: NotebookPen, group: 2 },
   { id: 'paper', label: k('الورقة'), Icon: FileText, group: 2 },
   { id: 'transfer', label: k('النقل'), Icon: Smartphone, group: 2 },
 ];
@@ -52,7 +54,7 @@ export function SideNav() {
       {items.map(({ id, label, Icon, group }, i) => (
         <span key={id} className="contents">
           {i > 0 && items[i - 1].group !== group && <span className="bg-line mx-2 my-1.5 h-px shrink-0" />}
-          <button type="button" aria-current={page === id ? 'page' : undefined} aria-label={tr(label)} title={open ? undefined : tr(label)} onClick={() => go(id)} className={`${cls} ${page === id ? 'bg-accent-soft text-accent font-medium' : 'text-muted hover:bg-hover hover:text-fg'}`}>
+          <button type="button" data-tour={id} aria-current={page === id ? 'page' : undefined} aria-label={tr(label)} title={open ? undefined : tr(label)} onClick={() => go(id)} className={`${cls} ${page === id ? 'bg-accent-soft text-accent font-medium' : 'text-muted hover:bg-hover hover:text-fg'}`}>
             <Icon size={18} strokeWidth={1.7} className="shrink-0" />
             {open && <span>{tr(label)}</span>}
             {id === 'rewards' && ready > 0 && <span className="bg-accent absolute end-2.5 top-2 h-2 w-2 rounded-full" />}

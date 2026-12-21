@@ -1,15 +1,17 @@
 /** الدين: الصلاة، القرآن، الأذكار، التسبيح، والإحصائيات. النصوص من المصدر كما هي، لا تتعدل باليد. */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Bookmark, BookOpen, Check, ChevronLeft, ChevronRight, Compass, Download, Loader2, MapPin, Pause, Play, Repeat, RotateCcw, Search, Settings2, Square, Trash2, Undo2, Volume2 } from 'lucide-react';
+import { Bookmark, BookOpen, Check, ChevronLeft, ChevronRight, Download, Loader2, MapPin, Pause, Play, Repeat, RotateCcw, Search, Settings2, Square, Trash2, Undo2, Volume2 } from 'lucide-react';
+import { CitySearch } from '@/components/CitySearch';
 import { CountUp } from '@/components/CountUp';
 import { Card, Empty, Modal, PageHeader, Pills } from '@/components/ui';
 import { Switch } from '@/components/FocusLockMenu';
 import adhkarData from '@/data/adhkar.json';
+import hisnData from '@/data/hisn.json';
 import { JUZ_START, PAGE_START, RECITERS, SURAH_START, TOTAL_AYAT } from '@/data/quranMeta';
 import { ft } from '@/lib/bridge';
 import { clockTime, duration, k, lang, tr } from '@/lib/i18n';
-import { METHODS, nextPrayer, PLACES, PRAYER_LABEL, prayerTimes, qiblaOf } from '@/lib/prayer';
-import { playAdhan, stopAdhan } from '@/hooks/useLifeBridge';
+import { METHODS, nextPrayer, PRAYER_LABEL, prayerTimes } from '@/lib/prayer';
+import { BUILTIN_ADHAN, playAdhan, previewAdhan, stopAdhan } from '@/hooks/useLifeBridge';
 import { useQuranPlayer } from '@/audio/quranPlayer';
 import { lastDays } from '@/pages/MePage';
 import { useAppStore } from '@/store/useAppStore';
@@ -53,16 +55,10 @@ function PlacePicker({ onClose }: { onClose(): void }) {
   const valid = lat !== '' && lng !== '' && Math.abs(+lat) <= 90 && Math.abs(+lng) <= 180;
   return (
     <Modal label={tr('وين أنت؟')} onClose={onClose}>
-      <input className="ft-input" dir="auto" value={q} placeholder={tr('ابحث عن مدينتك')} aria-label={tr('ابحث عن مدينتك')} onChange={(e) => setQ(e.target.value)} />
-      <div className="flex max-h-56 flex-wrap gap-2 overflow-y-auto">
-        {PLACES.filter((p) => tr(p.name).toLowerCase().includes(q.trim().toLowerCase())).map((p) => (
-          <button key={p.name} type="button" className={`ft-btn ${f.place?.name === p.name ? 'border-accent! bg-accent-soft!' : ''}`} onClick={() => (f.set({ place: p }), onClose())}>
-            {tr(p.name)}
-          </button>
-        ))}
-      </div>
-      <p className="text-muted text-[12.5px]">{tr('مدينتك مو موجودة؟ اكتب إحداثياتها (تطلع بخرائط كوكل بالزر الأيمن). ما نستخدم موقعك ولا نرسله.')}</p>
+      <CitySearch value={f.place} onPick={(place) => (f.set({ place }), onClose())} />
+      <p className="text-muted text-[12.5px]">{tr('لم تجد مدينتك؟ اكتب إحداثياتها (تظهر في خرائط Google بالزر الأيمن).')}</p>
       <div className="flex gap-2">
+        <input className="ft-input" dir="auto" value={q} placeholder={tr('اسم المكان')} aria-label={tr('اسم المكان')} onChange={(e) => setQ(e.target.value)} />
         <input className="ft-input" dir="ltr" type="number" step="any" value={lat} placeholder={tr('خط العرض')} aria-label={tr('خط العرض')} onChange={(e) => setLat(e.target.value)} />
         <input className="ft-input" dir="ltr" type="number" step="any" value={lng} placeholder={tr('خط الطول')} aria-label={tr('خط الطول')} onChange={(e) => setLng(e.target.value)} />
         <button type="button" className="ft-btn" disabled={!valid} onClick={() => (f.set({ place: { name: q.trim() || k('مكاني'), lat: +lat, lng: +lng } }), onClose())}>
@@ -78,6 +74,7 @@ function PrayerTab() {
   const [now, setNow] = useState(Date.now());
   const [pick, setPick] = useState(false);
   const [more, setMore] = useState(false);
+  const [trying, setTrying] = useState(false);
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(id);
@@ -134,23 +131,18 @@ function PrayerTab() {
               {tr('تغيير')}
             </button>
           </div>
-          <div className="flex items-center gap-2 text-[13.5px]">
-            <Compass size={16} className="text-accent" />
-            <span className="flex-1">{tr('القبلة: {0}° من الشمال الحقيقي ويا عقرب الساعة', qiblaOf(f.place))}</span>
-            <span className="border-line-strong relative h-9 w-9 rounded-full border" aria-hidden>
-              <span className="bg-accent absolute start-1/2 bottom-1/2 h-4 w-0.5 origin-bottom rounded" style={{ transform: `translateX(${lang === 'ar' ? '50%' : '-50%'}) rotate(${qiblaOf(f.place)}deg)` }} />
-            </span>
-          </div>
         </Card>
         <Card>
           <span className="ft-section-title">{tr('وقت الأذان')}</span>
           <Pills<AdhanMode> label={tr('وقت الأذان')} value={f.adhan} onChange={(adhan) => f.set({ adhan })} options={[{ id: 'sound', label: tr('أذان') }, { id: 'tone', label: tr('نغمة هادئة') }, { id: 'notify', label: tr('إشعار بس') }, { id: 'off', label: tr('بدون') }]} />
           {f.adhan === 'sound' && (
             <div className="flex flex-wrap items-center gap-2">
-              <button type="button" className="ft-btn" onClick={async () => { const p = await ft?.extras.pickSound(); if (p) f.set({ adhanFile: p }); }}>
-                {f.adhanFile ? tr('غيّر ملف الأذان') : tr('اختار ملف أذان من حاسبتك')}
-              </button>
-              {!f.adhanFile && <span className="text-faint text-[12px]">{tr('لين تختار ملف، تشتغل النغمة الهادئة.')}</span>}
+              <select className="ft-input w-56!" aria-label={tr('صوت الأذان')} value={BUILTIN_ADHAN.some((b) => b.id === f.adhanFile) || !f.adhanFile ? f.adhanFile || BUILTIN_ADHAN[0].id : 'own'} onChange={async (e) => { if (e.target.value !== 'own') return f.set({ adhanFile: e.target.value }); const p = await ft?.extras.pickSound(); if (p) f.set({ adhanFile: p }); }}>
+                {BUILTIN_ADHAN.map((b) => <option key={b.id} value={b.id}>{tr(b.label)}</option>)}
+                <option value="own">{tr('ملف من جهازي…')}</option>
+              </select>
+              <button type="button" className="ft-btn" onClick={() => setTrying(previewAdhan(f.adhanFile, f.adhanVolume))}>{trying ? tr('أوقف') : tr('استمع')}</button>
+              <span className="text-faint text-[12px]">{tr('التسجيلات من Wikimedia Commons بترخيص حر.')}</span>
             </div>
           )}
           {(f.adhan === 'sound' || f.adhan === 'tone') && (
@@ -247,19 +239,57 @@ export function QuranBar() {
   );
 }
 
-function Reader({ q }: { q: Surah[] }) {
+/** تفسير آية (التفسير الميسر، مجمع الملك فهد) عبر api.alquran.cloud، يُحفظ بالذاكرة */
+const tafsirCache = new Map<string, string>();
+async function fetchTafsir(surah: number, ayah: number): Promise<string> {
+  const key = `${surah}:${ayah}`;
+  if (tafsirCache.has(key)) return tafsirCache.get(key)!;
+  const res = await fetch(`https://api.alquran.cloud/v1/ayah/${key}/ar.muyassar`, { signal: AbortSignal.timeout(10_000) });
+  const text = ((await res.json()) as { data?: { text?: string } }).data?.text ?? '';
+  if (text) tafsirCache.set(key, text);
+  return text;
+}
+
+function AyahMenu({ surah, ayah, abs, onClose }: { surah: number; ayah: number; abs: number; onClose(): void }) {
   const f = useFaithStore();
-  const page = pageOf(f.quranAt);
+  const [text, setText] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  const marked = f.bookmarks.includes(abs);
+  useEffect(() => {
+    void fetchTafsir(surah, ayah).then(setText).catch(() => setFailed(true));
+  }, [surah, ayah]);
+  return (
+    <Modal label={tr('الآية {0}', ayah)} onClose={onClose}>
+      <span className="ft-section-title">{tr('التفسير الميسر')}</span>
+      {failed ? (
+        <p className="text-muted text-[13.5px]">{tr('التفسير يحتاج اتصالاً بالإنترنت. حاول لاحقاً.')}</p>
+      ) : text === null ? (
+        <Loader2 className="text-muted animate-spin" />
+      ) : (
+        <p className="ft-scripture text-[17px]! leading-loose select-text" dir="rtl" lang="ar">{text}</p>
+      )}
+      <p className="text-faint text-[11.5px]">{tr('المصدر: التفسير الميسر، مجمع الملك فهد لطباعة المصحف الشريف، عبر واجهة alquran.cloud المفتوحة.')}</p>
+      <button type="button" className={`ft-btn self-start ${marked ? 'text-accent!' : ''}`} onClick={() => f.toggleBookmark(abs)}>
+        <Bookmark size={15} />
+        {marked ? tr('أزل العلامة') : tr('ضع علامة على هذه الآية')}
+      </button>
+    </Modal>
+  );
+}
+
+/** دقيقة القراءة الأدنى لكل صفحة حتى تنحسب «مقروءة» (يمنع تقليب المصحف كله بثواني) */
+const MIN_PAGE_SECONDS = 20;
+const surahsOf = (page: number): number[] => {
+  const a = ayahRef(PAGE_START[page]).surah;
+  const b = ayahRef((PAGE_START[page + 1] ?? TOTAL_AYAT) - 1).surah;
+  return Array.from({ length: b - a + 1 }, (_, i) => a + i);
+};
+
+/** صفحة مصحف واحدة (ترقيم مصحف المدينة 604 صفحات) بإطار المصحف الورقي */
+function MushafPage({ q, page, onAyah, reciting }: { q: Surah[]; page: number; onAyah(s: number, a: number, abs: number): void; reciting: number | null }) {
+  const f = useFaithStore();
   const start = PAGE_START[page];
   const end = PAGE_START[page + 1] ?? TOTAL_AYAT;
-  const boxRef = useRef<HTMLDivElement>(null);
-  const read = (f.pages[todayKey()] ?? []).includes(page);
-  const turn = (p: number) => {
-    if (p < 0 || p >= PAGE_START.length) return;
-    f.set({ quranAt: PAGE_START[p] });
-    boxRef.current?.scrollTo({ top: 0 });
-  };
-  const juz = JUZ_START.filter((j) => j < end).length;
   const groups: Array<{ s: number; from: number; to: number }> = [];
   for (let a = start; a < end; a++) {
     const { surah, ayah } = ayahRef(a);
@@ -267,58 +297,169 @@ function Reader({ q }: { q: Surah[] }) {
     if (g?.s === surah) g.to = ayah;
     else groups.push({ s: surah, from: ayah, to: ayah });
   }
+  const juz = JUZ_START.filter((j) => j <= start).length;
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (reciting != null) box.current?.querySelector('[data-now]')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }, [reciting]);
+  const num = (n: number) => n.toLocaleString('ar-EG', { useGrouping: false });
+  return (
+    <div className="flex min-h-0 flex-1 flex-col rounded-md p-1.5 max-[1100px]:min-h-[78vh] shadow-[0_6px_24px_rgba(0,0,0,.35)]" style={{ background: 'linear-gradient(135deg,#1f6b4a,#c9a44c 50%,#1f6b4a)' }}>
+      <div className="flex min-h-0 flex-1 flex-col rounded-[3px] border-[3px] border-double border-[#b8933a] bg-[#fbf6e6] text-[#1f1a12]">
+        <div className="flex items-center justify-between px-4 pt-2 text-[13px] text-[#6b5326]" dir="rtl" lang="ar">
+          <span>{tr('الجزء {0}', num(juz))}</span>
+          <span>{groups.map((g) => q[g.s].name).join(' · ')}</span>
+        </div>
+        <div ref={box} className="min-h-0 flex-1 overflow-y-auto px-6 py-3" dir="rtl" lang="ar">
+          {groups.map((g) => (
+            <div key={g.s}>
+              {g.from === 0 && (
+                <div className="my-3 flex flex-col items-center gap-2">
+                  <span className="ft-scripture rounded-md border-2 border-[#1f6b4a] bg-[#e7f1e2] px-10 py-0.5 text-[#1f4f37]">{q[g.s].name}</span>
+                  {/* البسملة آية بالفاتحة، وما تنكتب بأول التوبة */}
+                  {g.s !== 0 && g.s !== 8 && <span className="ft-scripture">{q[0].v[0]}</span>}
+                </div>
+              )}
+              <p className="ft-scripture text-justify leading-[2.3]! text-[#1f1a12]! select-text">
+                {q[g.s].v.slice(g.from, g.to + 1).map((t, i) => {
+                  const abs = SURAH_START[g.s] + g.from + i;
+                  const marked = f.bookmarks.includes(abs);
+                  const now = abs === reciting;
+                  return (
+                    <span
+                      key={abs}
+                      data-now={now || undefined}
+                      className={`rounded transition-colors duration-500 ${now ? 'bg-[#bfe3c9] shadow-[0_0_0_3px_#bfe3c9]' : marked ? 'bg-[#f1dc9a]' : ''}`}
+                    >
+                      {t}{' '}
+                      <button type="button" className="mx-0.5 text-[18px] text-[#1f6b4a] hover:text-[#b8933a]" title={tr('التفسير والعلامة')} aria-label={tr('تفسير الآية {0}', g.from + i + 1)} onClick={() => onAyah(g.s + 1, g.from + i + 1, abs)}>
+                        ﴿{num(g.from + i + 1)}﴾
+                      </button>{' '}
+                    </span>
+                  );
+                })}
+              </p>
+            </div>
+          ))}
+        </div>
+        <div className="pb-1.5 text-center text-[13px] text-[#6b5326]">{num(page + 1)}</div>
+      </div>
+    </div>
+  );
+}
+
+/** المصحف ككتاب مفتوح: الصفحة الفردية يميناً والزوجية يساراً، وتقليب من الأطراف */
+function Reader({ q }: { q: Surah[] }) {
+  const f = useFaithStore();
+  const page = pageOf(f.quranAt);
+  const right = page - (page % 2);
+  const left = Math.min(603, right + 1);
+  const spread = [...new Set([right, left])];
+  const [seconds, setSeconds] = useState(0);
+  const [ayah, setAyah] = useState<{ s: number; a: number; abs: number } | null>(null);
+  const lastActive = useRef(Date.now());
+  // متابعة التلاوة: تظليل الآية التي يقرؤها الشيخ وقلب الصفحة معه
+  const [follow, setFollow] = useState(true);
+  const playSurah = useQuranPlayer((s) => s.surah);
+  const playAyah = useQuranPlayer((s) => s.ayah);
+  const reciting = follow && playSurah && playAyah ? SURAH_START[playSurah - 1] + playAyah - 1 : null;
+  // يقلب فقط حين تنتقل التلاوة لآية جديدة، فلا يمنعك من تصفح صفحة أخرى بيدك
+  useEffect(() => {
+    if (reciting == null) return;
+    const p = pageOf(reciting);
+    const at = pageOf(useFaithStore.getState().quranAt);
+    const r = at - (at % 2);
+    if (p !== r && p !== r + 1) useFaithStore.getState().set({ quranAt: PAGE_START[p] });
+  }, [reciting]);
+  const turn = (p: number) => {
+    if (p < 0 || p >= PAGE_START.length) return;
+    f.set({ quranAt: PAGE_START[p] });
+  };
+
+  // مؤقت القراءة: يعدّ بس والنافذة ظاهرة ومستخدمة (حركة خلال آخر 3 دقائق)
+  useEffect(() => {
+    setSeconds(0);
+    const bump = () => (lastActive.current = Date.now());
+    window.addEventListener('pointermove', bump);
+    window.addEventListener('keydown', bump);
+    window.addEventListener('wheel', bump);
+    let pending = 0;
+    const surahs = [...new Set(spread.flatMap(surahsOf))];
+    const id = setInterval(() => {
+      if (document.visibilityState !== 'visible' || !document.hasFocus() || Date.now() - lastActive.current > 180_000) return;
+      setSeconds((s) => s + 1);
+      if (++pending >= 15) (useFaithStore.getState().addReading(pending, surahs), (pending = 0));
+    }, 1000);
+    return () => {
+      clearInterval(id);
+      if (pending) useFaithStore.getState().addReading(pending, surahs);
+      window.removeEventListener('pointermove', bump);
+      window.removeEventListener('keydown', bump);
+      window.removeEventListener('wheel', bump);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [right]);
+
+  const done = f.pages[todayKey()] ?? [];
+  const need = MIN_PAGE_SECONDS * spread.filter((p) => !done.includes(p)).length;
+  const wait = Math.max(0, need - seconds);
+  const markBoth = () => {
+    for (const p of spread) if (!(useFaithStore.getState().pages[todayKey()] ?? []).includes(p)) f.togglePage(p);
+    turn(right + 2);
+  };
+  const Edge = ({ side }: { side: 'next' | 'prev' }) => {
+    const disabled = side === 'next' ? left >= 603 : right === 0;
+    // كتاب عربي: التالي على اليسار
+    const onLeft = side === 'next';
+    return (
+      <button
+        type="button"
+        disabled={disabled}
+        aria-label={side === 'next' ? tr('الصفحتان التاليتان') : tr('الصفحتان السابقتان')}
+        className={`absolute inset-y-3 z-10 grid w-12 place-items-center rounded-md opacity-0 transition-opacity hover:bg-black/25 hover:opacity-100 focus-visible:opacity-100 disabled:hidden ${onLeft ? 'left-0' : 'right-0'}`}
+        onClick={() => turn(side === 'next' ? right + 2 : right - 2)}
+      >
+        {onLeft ? <ChevronLeft size={30} className="text-white drop-shadow" /> : <ChevronRight size={30} className="text-white drop-shadow" />}
+      </button>
+    );
+  };
+
   return (
     <section className="ft-glass flex min-h-0 flex-col" aria-label={tr('المصحف')}>
       <div className="border-line flex items-center gap-2 border-b p-3 text-[13px]">
-        <span className="text-muted">{tr('الجزء {0}', juz)}</span>
-        <span className="flex-1 text-center font-medium">{groups.map((g) => surahName(q, g.s + 1)).join(' · ')}</span>
+        <span className="text-muted">{tr('وقت القراءة هنا: {0}', duration(seconds / 60))}</span>
+        <span className="flex-1" />
+        {playSurah && (
+          <label className="text-muted flex items-center gap-1.5" title={tr('يظلّل الآية التي يتلوها القارئ ويقلب الصفحة معه')}>
+            <input type="checkbox" checked={follow} onChange={(e) => setFollow(e.target.checked)} />
+            {tr('تابع التلاوة')}
+          </label>
+        )}
         <label className="text-muted flex items-center gap-1.5">
           {tr('صفحة')}
           <input className="ft-input h-8! w-16! text-center" type="number" min={1} max={604} key={page} defaultValue={page + 1} onKeyDown={(e) => e.key === 'Enter' && turn(Math.round(+e.currentTarget.value) - 1)} onBlur={(e) => +e.target.value !== page + 1 && turn(Math.round(+e.target.value) - 1)} />
         </label>
       </div>
-      <div ref={boxRef} className="min-h-0 flex-1 overflow-y-auto px-8 py-5" dir="rtl" lang="ar" key={page}>
-        {groups.map((g) => (
-          <div key={g.s} className="ft-page">
-            {g.from === 0 && (
-              <div className="my-3 flex flex-col items-center gap-2">
-                <span className="border-accent/40 bg-accent-soft ft-scripture rounded-full border px-8 py-0.5">{q[g.s].name}</span>
-                {/* البسملة آية بالفاتحة، وما تنكتب بأول التوبة */}
-                {g.s !== 0 && g.s !== 8 && <span className="ft-scripture">{q[0].v[0]}</span>}
-              </div>
-            )}
-            <p className="ft-scripture text-justify leading-[2.3]! select-text">
-              {q[g.s].v.slice(g.from, g.to + 1).map((t, i) => {
-                const abs = SURAH_START[g.s] + g.from + i;
-                const marked = f.bookmarks.includes(abs);
-                return (
-                  <span key={abs} className={marked ? 'bg-accent-soft rounded' : ''}>
-                    {t}{' '}
-                    <button type="button" className={`mx-0.5 text-[18px] ${marked ? 'text-accent' : 'text-muted hover:text-accent'}`} title={tr('علّم هالآية')} aria-label={tr('علامة على الآية {0}', g.from + i + 1)} aria-pressed={marked} onClick={() => f.toggleBookmark(abs)}>
-                      ﴿{(g.from + i + 1).toLocaleString('ar-EG', { useGrouping: false })}﴾
-                    </button>{' '}
-                  </span>
-                );
-              })}
-            </p>
-          </div>
-        ))}
+      <div className="relative flex min-h-0 flex-1 gap-1 p-3 max-[1100px]:flex-col max-[1100px]:overflow-y-auto" dir="rtl" key={right}>
+        <Edge side="prev" />
+        <MushafPage q={q} page={right} reciting={reciting} onAyah={(s, a, abs) => setAyah({ s, a, abs })} />
+        {left !== right && <MushafPage q={q} page={left} reciting={reciting} onAyah={(s, a, abs) => setAyah({ s, a, abs })} />}
+        <Edge side="next" />
       </div>
       <div className="border-line flex items-center gap-2 border-t p-3">
-        <button type="button" className="ft-btn" disabled={page === 0} onClick={() => turn(page - 1)}>
+        <button type="button" className="ft-btn" disabled={right === 0} onClick={() => turn(right - 2)}>
           <ChevronRight size={16} className="ltr:rotate-180" />
-          {tr('السابقة')}
+          {tr('السابقتان')}
         </button>
-        <span className="flex-1" />
-        <button type="button" className={`ft-btn ${read ? 'text-ok!' : ''}`} aria-pressed={read} onClick={() => f.togglePage(page)}>
-          <Check size={15} />
-          {read ? tr('قريتها') : tr('خلصت الصفحة')}
-        </button>
-        <button type="button" className="ft-btn ft-btn-primary" disabled={page === 603} onClick={() => (read || f.togglePage(page), turn(page + 1))}>
-          {tr('خلصتها، التالية')}
+        <span className="text-faint flex-1 text-center text-[12px]">
+          {need === 0 ? tr('قرأت هاتين الصفحتين اليوم') : wait > 0 ? tr('تُحسب الصفحتان مقروءتين بعد {0} ثانية من القراءة', wait) : tr('جاهزتان للتسجيل')}
+        </span>
+        <button type="button" className="ft-btn ft-btn-primary" disabled={left >= 603 && need === 0 ? true : wait > 0} onClick={markBoth}>
+          {tr('أنهيتهما، التاليتان')}
           <ChevronLeft size={16} className="ltr:rotate-180" />
         </button>
       </div>
+      {ayah && <AyahMenu surah={ayah.s} ayah={ayah.a} abs={ayah.abs} onClose={() => setAyah(null)} />}
     </section>
   );
 }
@@ -445,8 +586,11 @@ function QuranTab() {
 
 /* ---------------------------------------------------------------- الأذكار */
 
-const GROUPS: Array<{ id: keyof typeof adhkarData; label: string }> = [
-  { id: 'morning', label: k('الصباح والمساء') },
+type Group = keyof typeof adhkarData | 'evening' | 'hisn';
+const GROUPS: Array<{ id: Group; label: string }> = [
+  { id: 'morning', label: k('أذكار الصباح') },
+  { id: 'evening', label: k('أذكار المساء') },
+  { id: 'hisn', label: k('حصن المسلم كاملاً') },
   { id: 'after', label: k('بعد الصلاة') },
   { id: 'istighfar', label: k('الاستغفار') },
   { id: 'tasbih', label: k('التسبيح') },
@@ -456,23 +600,40 @@ const GROUPS: Array<{ id: keyof typeof adhkarData; label: string }> = [
 
 function AdhkarTab() {
   const f = useFaithStore();
-  const [group, setGroup] = useState<keyof typeof adhkarData>('morning');
-  // الصباح والمساء نفس الأذكار بوقتين ⇒ عدّاد لكل وقت
-  const half = new Date().getHours() < 14 ? 'am' : 'pm';
-  const key = group === 'morning' ? `morning-${half}` : group;
-  const items = adhkarData[group];
+  const [group, setGroup] = useState<Group>(new Date().getHours() < 14 ? 'morning' : 'evening');
+  // الصباح والمساء من نفس المصدر (صيغة المساء بين قوسين بالنص) ⇒ عدّاد منفصل لكل واحد،
+  // ونخفي ما يخص الوقت الآخر فقط. الفهرس الأصلي يبقى حتى لا تختلط العدّادات.
+  const evening = group === 'evening';
+  const [chapter, setChapter] = useState(hisnData[0].id);
+  const hisnChapter = hisnData.find((c) => c.id === chapter) ?? hisnData[0];
+  const key = group === 'morning' ? 'morning-am' : evening ? 'morning-pm' : group === 'hisn' ? `hisn-${chapter}` : group;
+  const source: Array<{ text: string; count: number }> = group === 'hisn' ? hisnChapter.items : adhkarData[evening ? 'morning' : group];
+  const only = (t: string, word: string) => t.replace(/[\u064B-\u0652\u0670]/g, '').includes(`إذا ${word})`);
+  const items = source.map((x, i) => ({ ...x, i })).filter((x) => (group === 'morning' ? !only(x.text, 'أمسى') : evening ? !only(x.text, 'أصبح') : true));
   const counts = f.adhkar[adhkarKey(key)] ?? [];
-  const doneCount = items.filter((x, i) => (counts[i] ?? 0) >= x.count).length;
+  const doneCount = items.filter((x) => (counts[x.i] ?? 0) >= x.count).length;
+  const [cur, setCur] = useState(0);
+  // يبدأ من أول ذكر ما خلص
+  useEffect(() => setCur(Math.max(0, items.findIndex((x) => (counts[x.i] ?? 0) < x.count))), [group, chapter]); // eslint-disable-line react-hooks/exhaustive-deps
   const complete = doneCount === items.length;
   useEffect(() => {
-    if (complete) useGamificationStore.getState().grant(`adhkar:${adhkarKey(key)}`, ADHKAR_POINTS, tr('أذكار كاملة'));
-  }, [complete, key]);
+    // أبواب حصن المسلم الكثيرة بدون نقاط حتى لا تصير مزرعة نقاط
+    if (complete && group !== 'hisn') useGamificationStore.getState().grant(`adhkar:${adhkarKey(key)}`, ADHKAR_POINTS, tr('أذكار كاملة'));
+  }, [complete, key, group]);
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
       <div className="flex flex-wrap items-center gap-3">
-        <Pills<keyof typeof adhkarData> label={tr('الأذكار')} value={group} onChange={setGroup} options={GROUPS.map((g) => ({ id: g.id, label: tr(g.label) }))} />
-        {group === 'morning' && <span className="ft-chip">{half === 'am' ? tr('الصباح') : tr('المساء')}</span>}
-        <span className="text-muted text-[13px]">{tr('{0} من {1} خلصت', doneCount, items.length)}</span>
+        <Pills<Group> label={tr('الأذكار')} value={group} onChange={setGroup} options={GROUPS.map((g) => ({ id: g.id, label: tr(g.label) }))} />
+        {group === 'hisn' && (
+          <select className="ft-input h-9! w-64!" value={chapter} aria-label={tr('الباب')} onChange={(e) => setChapter(+e.target.value)}>
+            {hisnData.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.title}
+              </option>
+            ))}
+          </select>
+        )}
+        <span className="text-muted text-[13px]">{tr('{0} من {1} أنهيت', doneCount, items.length)}</span>
         <button type="button" className="ft-btn ft-btn-ghost ms-auto" disabled={!counts.length} onClick={() => f.resetAdhkar(key)}>
           <RotateCcw size={14} />
           {tr('من جديد')}
@@ -481,22 +642,47 @@ function AdhkarTab() {
       <div className="bg-hover h-1.5 overflow-hidden rounded-full">
         <span className="bg-accent block h-full rounded-full transition-[width] duration-500" style={{ width: `${(doneCount / items.length) * 100}%` }} />
       </div>
-      <ul className="ft-stagger grid min-h-0 flex-1 auto-rows-min grid-cols-2 gap-3 overflow-y-auto max-[1150px]:grid-cols-1" key={group}>
-        {items.map((x, i) => {
-          const n = counts[i] ?? 0;
-          const done = n >= x.count;
-          return (
-            <li key={i} className={`ft-glass flex flex-col gap-3 p-4 ${done ? 'opacity-55' : ''}`}>
-              <p className="ft-scripture select-text" dir="rtl" lang="ar">{x.text}</p>
-              <button type="button" className={`ft-btn mt-auto h-10! ${done ? '' : 'ft-btn-primary'}`} disabled={done} onClick={() => f.tapDhikr(key, i, x.count, items.length)}>
-                {done ? <Check size={16} /> : null}
+      {/* ذكر واحد بالشاشة: أريح للعين، والتنقل بالأسهم أو بالنقاط */}
+      {(() => {
+        const at = Math.min(cur, items.length - 1);
+        const x = items[at];
+        if (!x) return null;
+        const n = counts[x.i] ?? 0;
+        const done = n >= x.count;
+        const tap = () => {
+          f.tapDhikr(key, x.i, x.count, source.length);
+          // آخر عدّة ⇒ ينتقل وحده للذكر اللي بعده
+          if (n + 1 >= x.count && at < items.length - 1) setTimeout(() => setCur(at + 1), 350);
+        };
+        return (
+          <div className="flex min-h-0 flex-1 flex-col gap-3" key={`${group}-${at}`}>
+            <div className="ft-glass ft-page flex min-h-0 flex-1 flex-col items-center justify-center gap-6 overflow-y-auto px-10 py-8">
+              <span className="text-muted text-[13px]">{tr('{0} من {1}', at + 1, items.length)}</span>
+              <p className={`ft-scripture max-w-3xl text-center text-[22px]! leading-[2.2]! select-text ${done ? 'opacity-60' : ''}`} dir="rtl" lang="ar">{x.text}</p>
+              <button type="button" className={`ft-btn h-14! min-w-48 text-[16px]! ${done ? '' : 'ft-btn-primary'}`} disabled={done} onClick={tap}>
+                {done ? <Check size={18} /> : null}
                 <span className="ft-mono" dir="ltr">{n} / {x.count}</span>
               </button>
-            </li>
-          );
-        })}
-      </ul>
-      <p className="text-faint text-[12px]">{tr('النصوص من حصن المسلم.')}</p>
+            </div>
+            <div className="flex items-center gap-2">
+              <button type="button" className="ft-btn" disabled={at === 0} onClick={() => setCur(at - 1)}>
+                <ChevronRight size={16} className="ltr:rotate-180" />
+                {tr('السابق')}
+              </button>
+              <div className="flex flex-1 flex-wrap justify-center gap-1.5">
+                {items.map((y, j) => (
+                  <button key={y.i} type="button" aria-label={tr('الذكر {0}', j + 1)} className={`h-2.5 w-2.5 rounded-full ${j === at ? 'bg-accent' : (counts[y.i] ?? 0) >= y.count ? 'bg-ok' : 'bg-line-strong'}`} onClick={() => setCur(j)} />
+                ))}
+              </div>
+              <button type="button" className="ft-btn" disabled={at === items.length - 1} onClick={() => setCur(at + 1)}>
+                {tr('التالي')}
+                <ChevronLeft size={16} className="ltr:rotate-180" />
+              </button>
+            </div>
+          </div>
+        );
+      })()}
+      <p className="text-faint text-[12px]">{group === 'hisn' ? tr('المصدر: كتاب حصن المسلم للشيخ سعيد بن علي بن وهف القحطاني، من موقعه الرسمي hisnmuslim.com.') : evening ? tr('النصوص من حصن المسلم. في المساء اقرأ الصيغة المكتوبة بين القوسين «وإذا أمسى قال».') : tr('النصوص من حصن المسلم.')}</p>
     </div>
   );
 }
@@ -565,14 +751,33 @@ function StatsTab() {
       { id: 'pages', label: tr('صفحات قرآن'), get: (d: string) => f.pages[d]?.length ?? 0 },
       { id: 'prayed', label: tr('صلوات'), get: (d: string) => f.prayed[d]?.length ?? 0 },
       { id: 'tasbih', label: tr('تسبيح'), get: (d: string) => f.tasbih[d] ?? 0 },
-      { id: 'listen', label: tr('دقايق استماع'), get: (d: string) => Math.round((f.listened[d] ?? 0) / 60) },
+      { id: 'listen', label: tr('دقائق استماع'), get: (d: string) => Math.round((f.listened[d] ?? 0) / 60) },
+      { id: 'read', label: tr('دقائق قراءة'), get: (d: string) => Math.round((f.readSeconds?.[d] ?? 0) / 60) },
     ],
-    [f.pages, f.prayed, f.tasbih, f.listened],
+    [f.pages, f.prayed, f.tasbih, f.listened, f.readSeconds],
   );
   const khatma = new Set(Object.values(f.pages).flat()).size;
+  const q = useQuran();
+  const topSurah = Object.entries(f.surahSeconds ?? {}).sort((a, b) => b[1] - a[1])[0];
+  const topReciter = Object.entries(f.listenedBy ?? {}).sort((a, b) => b[1] - a[1])[0];
+  const totalRead = Object.values(f.readSeconds ?? {}).reduce((a, v) => a + v, 0);
   return (
     <div className="flex flex-col gap-4">
       <Pills<'7' | '30'> label={tr('المدة')} value={span} onChange={setSpan} options={[{ id: '7', label: tr('أسبوع') }, { id: '30', label: tr('شهر') }]} />
+      <div className="grid grid-cols-3 gap-4 max-[1150px]:grid-cols-1">
+        <Card>
+          <span className="text-muted text-[13px]">{tr('مجموع وقت القراءة')}</span>
+          <span className="text-[20px] font-semibold">{duration(totalRead / 60)}</span>
+        </Card>
+        <Card>
+          <span className="text-muted text-[13px]">{tr('أكثر سورة قضيت معها وقتاً')}</span>
+          <span className="text-[20px] font-semibold">{topSurah ? `${surahName(q, +topSurah[0] + 1)} · ${duration(topSurah[1] / 60)}` : '—'}</span>
+        </Card>
+        <Card>
+          <span className="text-muted text-[13px]">{tr('أكثر قارئ استمعت له')}</span>
+          <span className="text-[20px] font-semibold">{topReciter ? `${tr(RECITERS.find((r) => r.id === topReciter[0])?.name ?? topReciter[0])} · ${duration(topReciter[1] / 60)}` : '—'}</span>
+        </Card>
+      </div>
       <div className="grid grid-cols-2 gap-4 max-[1150px]:grid-cols-1">
         {rows.map((r) => {
           const values = days.map(r.get);

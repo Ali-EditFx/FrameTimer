@@ -1,5 +1,5 @@
 /** مواقيت الصلاة محلياً بمكتبة adhan (بدون إنترنت) */
-import { CalculationMethod, Coordinates, HighLatitudeRule, Madhab, PrayerTimes, Qibla } from 'adhan';
+import { CalculationMethod, Coordinates, HighLatitudeRule, Madhab, PrayerTimes } from 'adhan';
 import { k } from './i18n';
 import { PRAYERS, type Place, type PrayerId } from '@/store/useFaithStore';
 
@@ -66,4 +66,3 @@ export function nextPrayer(c: PrayerConfig, now = new Date()): { id: PrayerId; a
   return null;
 }
 
-export const qiblaOf = (p: Place): number => Math.round(Qibla(new Coordinates(p.lat, p.lng)));

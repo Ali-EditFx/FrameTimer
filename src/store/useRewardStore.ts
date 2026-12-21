@@ -91,7 +91,7 @@ export const useRewardStore = create<RewardState>()(
         games: [],
         claimedCount: 0,
         rewards: [
-          newReward({ id: 'rw_nap', kind: 'rest', title: k('قيلولة'), minutes: 20, goal: { type: 'sessions', count: 4 } }),
+          newReward({ id: 'rw_coffee', kind: 'food', title: k('استراحة قهوة'), minutes: 20, goal: { type: 'sessions', count: 4 } }),
         ],
         play: null,
         celebrate: null,

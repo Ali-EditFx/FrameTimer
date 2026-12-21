@@ -11,7 +11,8 @@ import { persistStorage, todayKey } from './storage';
 import { useAppStore } from './useAppStore';
 import { useGamificationStore } from './useGamificationStore';
 
-export type Role = 'editor' | 'freelancer' | 'job' | 'student';
+export type Role = 'editor' | 'freelancer' | 'job' | 'student' | 'athlete';
+export type WeightGoal = 'lose' | 'keep' | 'gain';
 export type Sex = 'male' | 'female';
 /** 1.2 قليل الحركة … 1.725 رياضي */
 export type Activity = 1.2 | 1.375 | 1.55 | 1.725;
@@ -26,6 +27,9 @@ export interface Profile {
   /** ساعات اليوم العادي «HH:MM» */
   wake: string;
   sleep: string;
+  /** نوم غير منتظم: لا نعتمد على wake/sleep */
+  sleepIrregular?: boolean;
+  weightGoal?: WeightGoal;
   /** شنو يريد من البرنامج — يقراها المساعد */
   goal: string;
 }
@@ -88,6 +92,7 @@ export const HABIT_IDEAS: Array<{ title: string; points: number; need?: 'muslim'
   { title: k('أراجع درس'), points: 5, need: 'student' },
   { title: k('أتعلم شي جديد بالمونتاج'), points: 5, need: 'editor' },
   { title: k('أتواصل ويا عميل'), points: 5, need: 'freelancer' },
+  { title: k('تمرين كامل'), points: 8, need: 'athlete' },
 ];
 
 const prune = <T,>(r: Record<string, T>): Record<string, T> => {
@@ -102,7 +107,10 @@ export const waterGoal = (p: Pick<Profile, 'sex'>): number => (p.sex === 'female
 export function dailyCalories(p: Profile): number | null {
   if (!p.weight || !p.height || !p.age || !p.sex) return null;
   const bmr = 10 * p.weight + 6.25 * p.height - 5 * p.age + (p.sex === 'male' ? 5 : -161);
-  return Math.round((bmr * p.activity) / 10) * 10;
+  const tdee = bmr * p.activity;
+  // إنقاص الوزن: −700، بحد أدنى آمن (1500 للرجل، 1200 للمرأة)؛ الزيادة: +300
+  const kcal = p.weightGoal === 'lose' ? Math.max(p.sex === 'male' ? 1500 : 1200, tdee - 700) : p.weightGoal === 'gain' ? tdee + 300 : tdee;
+  return Math.round(kcal / 10) * 10;
 }
 
 export const habitsFor = (habits: Habit[], d = new Date()): Habit[] => habits.filter((h) => !h.days.length || h.days.includes(d.getDay()));

@@ -21,6 +21,18 @@ const hf = (repo: string, file: string) => `https://huggingface.co/${repo}/resol
 
 export const AI_MODELS: AiModel[] = [
   {
+    id: 'tiny',
+    name: 'Qwen3.5 2B',
+    tier: k('للأجهزة الضعيفة'),
+    about: k('للابتوب بلا كرت شاشة أو برام 8 جيجا. صغير وسريع وينفّذ أوامر البرنامج، لكنه أقل فهماً من الخفيف.'),
+    by: 'Alibaba',
+    file: 'Qwen3.5-2B-Q4_K_M.gguf',
+    url: hf('unsloth/Qwen3.5-2B-GGUF', 'Qwen3.5-2B-Q4_K_M.gguf'),
+    size: 1_280_835_840,
+    sha256: 'aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223',
+    needGb: 2,
+  },
+  {
     id: 'light',
     name: 'Qwen3.5 4B',
     tier: k('خفيف وفاهم'),

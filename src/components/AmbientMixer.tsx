@@ -9,6 +9,10 @@
 import { useState, useSyncExternalStore, type CSSProperties } from 'react';
 import {
   AirVent,
+  Fan,
+  Mountain,
+  Plane,
+  Shell,
   AudioLines,
   AudioWaveform,
   BellRing,
@@ -57,6 +61,10 @@ const ICONS: Record<AmbientSoundId, LucideIcon> = {
   pink: AudioLines,
   tape_hiss: CassetteTape,
   room_tone: AirVent,
+  fan: Fan,
+  airplane: Plane,
+  waterfall: Mountain,
+  underwater: Shell,
 };
 
 const GROUPS: Array<{ id: AmbientGroup; title: string; hint: string }> = [

@@ -41,6 +41,11 @@ interface FaithState {
   pages: Record<string, number[]>;
   /** ثواني استماع */
   listened: Record<string, number>;
+  /** ثواني استماع لكل قارئ */
+  listenedBy?: Record<string, number>;
+  /** ثواني قراءة فعلية (الصفحة مفتوحة والنافذة بالواجهة) لكل يوم ولكل سورة */
+  readSeconds?: Record<string, number>;
+  surahSeconds?: Record<string, number>;
   bookmarks: number[];
 
   tasbih: Record<string, number>;
@@ -55,6 +60,7 @@ interface FaithState {
   togglePrayed(id: PrayerId, date?: string): void;
   togglePage(page: number): void;
   addListened(seconds: number): void;
+  addReading(seconds: number, surahs: number[]): void;
   toggleBookmark(ayah: number): void;
   tapTasbih(): void;
   undoTasbih(): void;
@@ -85,7 +91,7 @@ export const useFaithStore = create<FaithState>()(
       method: 'MuslimWorldLeague',
       hanafi: false,
       offsets: { fajr: 0, dhuhr: 0, asr: 0, maghrib: 0, isha: 0 },
-      adhan: 'tone',
+      adhan: 'sound',
       adhanFile: '',
       adhanVolume: 0.7,
       beforeMin: 10,
@@ -122,7 +128,18 @@ export const useFaithStore = create<FaithState>()(
         if (done) game.revokeGrant(`quran:${d}:${page}`, tr('تراجع: صفحة قرآن'));
         else if (list.length < MAX_PAGE_REWARDS) game.grant(`quran:${d}:${page}`, PAGE_POINTS, tr('صفحة قرآن'));
       },
-      addListened: (sec) => set((s) => ({ listened: { ...s.listened, [todayKey()]: Math.round((s.listened[todayKey()] ?? 0) + sec) } })),
+      addListened: (sec) =>
+        set((s) => ({
+          listened: { ...s.listened, [todayKey()]: Math.round((s.listened[todayKey()] ?? 0) + sec) },
+          listenedBy: { ...s.listenedBy, [s.reciter]: Math.round((s.listenedBy?.[s.reciter] ?? 0) + sec) },
+        })),
+      addReading: (sec, surahs) =>
+        set((s) => {
+          const surahSeconds = { ...s.surahSeconds };
+          // وقت الصفحة يتوزع على سورها
+          for (const n of surahs) surahSeconds[n] = (surahSeconds[n] ?? 0) + sec / surahs.length;
+          return { readSeconds: { ...s.readSeconds, [todayKey()]: (s.readSeconds?.[todayKey()] ?? 0) + sec }, surahSeconds };
+        }),
       toggleBookmark: (a) => set((s) => ({ bookmarks: s.bookmarks.includes(a) ? s.bookmarks.filter((x) => x !== a) : [...s.bookmarks, a].sort((x, y) => x - y) })),
 
       tapTasbih() {

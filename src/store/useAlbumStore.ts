@@ -5,7 +5,7 @@ import { ft } from '@/lib/bridge';
 import type { ID } from '@/types/app';
 import { persistStorage } from './storage';
 
-export type AlbumSlot = 'before' | 'after' | 'motion_before' | 'motion_after' | 'timeline' | 'stopped';
+export type AlbumSlot = 'before' | 'after' | 'motion_before' | 'motion_after' | 'timeline' | 'stopped' | 'sfx_before' | 'sfx_after' | 'audio_before' | 'audio_after' | 'color_before' | 'color_after';
 
 export interface Shot {
   id: ID;

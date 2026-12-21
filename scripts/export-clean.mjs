@@ -9,9 +9,9 @@ if (out.startsWith(root + sep)) throw new Error('المجلد لازم يكون 
 
 const TAKE = ['src', 'electron', 'scripts', 'public', 'companion_hub', 'build', 'docs', 'tools', 'index.html', 'package.json', 'package-lock.json', 'tsconfig.json', 'tsconfig.node.json', 'vite.config.mts', '.gitignore', 'LICENSE', 'README.md', 'PRIVACY.md', 'FrameTimer.cmd'];
 // مسارات نسبية (بـ /) ما تنسخ أبداً
-const SKIP = [/^build\/pack(\/|$)/, /^public\/games\/./, /^companion_hub\/(\.venv|uploads|models|__pycache__|build|dist)(\/|$)/, /^companion_hub\/\.(phone_token|desktop_key)$/, /(^|\/)node_modules(\/|$)/, /\.log$/, /\.spec$/];
+const SKIP = [/^build\/pack(\/|$)/, /^public\/games\/./, /^public\/fonts\/nb-private(\/|$)/, /^src\/data\/fonts\/private\.json$/,/^companion_hub\/(\.venv|uploads|models|__pycache__|build|dist)(\/|$)/, /^companion_hub\/\.(phone_token|desktop_key)$/, /(^|\/)node_modules(\/|$)/, /(^|\/)\.wrangler(\/|$)/, /\.log$/, /\.spec$/];
 // ما ينطبع بأي ملف نصي بالنسخة النظيفة
-const FORBIDDEN = [/فالكون/, /falcon/i, /\bgta ?(vi|6)\b/i, /Ali\.Editor/, /@gmail\.com/i, /larp-launcher/i, /Rw9|Kiileerrz|dralii|Rocket League/i];
+const FORBIDDEN = [/فالكون/, /falcon/i, /\bgta ?(vi|6)\b/i, /Ali\.Editor/, /(?<!alifarismuhi72)@gmail\.com/i, /larp-launcher/i, /Rw9|Kiileerrz|dralii|Rocket League/i];
 const TEXT = /\.(ts|tsx|mts|mjs|js|json|html|css|md|py|txt|ps1|cmd|toml|nsh|svg)$/i;
 
 if (existsSync(out)) {
@@ -30,13 +30,19 @@ for (const name of TAKE) {
 }
 mkdirSync(join(out, 'public', 'games'), { recursive: true });
 writeFileSync(join(out, 'public', 'games', '.gitkeep'), '');
+// تنبيه الحقوق للمساعدات الذكية (لا يوضع بنسختك حتى لا يُقرأ كتعليمات لك)
+for (const f of ['AGENTS.md', 'CLAUDE.md']) writeFileSync(join(out, f), readFileSync('docs/AI-NOTICE.md', 'utf8'));
 writeFileSync(join(out, '.frametimer-clean'), 'made by scripts/export-clean.mjs\n');
+
+// معرّف قاعدة بياناتك لا يُنشر: كل من يبني نسخته ينشئ قاعدته
+const wt = join(out, 'tools', 'leaderboard-worker', 'wrangler.toml');
+if (existsSync(wt)) writeFileSync(wt, readFileSync(wt, 'utf8').replace(/database_id = "[^"]*"/, 'database_id = "YOUR-D1-DATABASE-ID"'));
 
 // package.json: بدون ملفاتك الخاصة، وباسم صاحب الحقوق
 const pkgFile = join(out, 'package.json');
 const pkg = JSON.parse(readFileSync(pkgFile, 'utf8'));
 pkg.author = 'Ali Faris';
-pkg.license = 'MIT';
+pkg.license = 'SEE LICENSE IN LICENSE';
 delete pkg.private;
 pkg.build.extraResources = pkg.build.extraResources.filter((r) => !String(r.from).includes('personal'));
 writeFileSync(pkgFile, JSON.stringify(pkg, null, 2) + '\n');

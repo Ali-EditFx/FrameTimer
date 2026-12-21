@@ -118,6 +118,7 @@ const api: FrameTimerAPI = {
 
   games: {
     scanSteam: () => ipcRenderer.invoke(IPC.gamesScan),
+    scanFolder: () => ipcRenderer.invoke(IPC.gamesScanFolder),
     launch: (target) => ipcRenderer.invoke(IPC.gamesLaunch, target),
     pickExe: () => ipcRenderer.invoke(IPC.gamesPickExe),
     pickCover: (gameId) => ipcRenderer.invoke(IPC.gamesPickCover, gameId),
@@ -149,6 +150,8 @@ const api: FrameTimerAPI = {
     cancelDownload: () => ipcRenderer.send(IPC.aiCancelDownload),
     setFolders: (list) => ipcRenderer.send(IPC.aiSetFolders, list),
     listModels: () => ipcRenderer.invoke(IPC.aiListModels),
+    pickModel: () => ipcRenderer.invoke(IPC.aiPickModel),
+    ocr: (base64) => ipcRenderer.invoke(IPC.ocrImage, base64),
     setModel: (p) => ipcRenderer.send(IPC.aiSetModel, p),
     pickFolder: () => ipcRenderer.invoke(IPC.aiPickFolder),
     listFolder: (p) => ipcRenderer.invoke(IPC.aiListFolder, p),

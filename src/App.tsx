@@ -4,6 +4,7 @@ import { TitleBar } from '@/components/layout/TitleBar';
 import { SideNav } from '@/components/layout/SideNav';
 import { CommandPalette } from '@/components/CommandPalette';
 import { Onboarding } from '@/components/Onboarding';
+import { AppTour } from '@/components/AppTour';
 import { useLifeBridge } from '@/hooks/useLifeBridge';
 import { useLifeStore } from '@/store/useLifeStore';
 import { useQuranPlayer } from '@/audio/quranPlayer';
@@ -45,6 +46,8 @@ const TransferPage = lazy(() => import('@/pages/TransferPage').then((m) => ({ de
 const ReportsPage = lazy(() => import('@/pages/ReportsPage').then((m) => ({ default: m.ReportsPage })));
 const SettingsPage = lazy(() => import('@/pages/SettingsPage').then((m) => ({ default: m.SettingsPage })));
 const AssistantPage = lazy(() => import('@/pages/AssistantPage').then((m) => ({ default: m.AssistantPage })));
+const LeaderboardPage = lazy(() => import('@/pages/LeaderboardPage').then((m) => ({ default: m.LeaderboardPage })));
+const NotebookPage = lazy(() => import('@/pages/NotebookPage').then((m) => ({ default: m.NotebookPage })));
 const CalmPage = lazy(() => import('@/pages/CalmPage').then((m) => ({ default: m.CalmPage })));
 
 const PlanPage = lazy(() => import('@/pages/PlanPage').then((m) => ({ default: m.PlanPage })));
@@ -67,6 +70,8 @@ const PAGES = {
   transfer: TransferPage,
   reports: ReportsPage,
   settings: SettingsPage,
+  leaderboard: LeaderboardPage,
+  notebook: NotebookPage,
 };
 
 /** زر رجوع عام: Esc (إذا ماكو نافذة مفتوحة)، Alt+← ، وزر الرجوع بالماوس */
@@ -164,6 +169,7 @@ export default function App() {
       )}
       {activeModal === 'palette' && <CommandPalette />}
       {!onboarded && <Onboarding />}
+      <AppTour />
       <RewardOverlays />
       <WellbeingLayer />
       <SleepCheckIn />

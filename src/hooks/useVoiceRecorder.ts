@@ -4,10 +4,13 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { tr } from '@/lib/i18n';
+import { useAppStore } from '@/store/useAppStore';
 
 export type RecorderStatus = 'idle' | 'requesting' | 'recording' | 'error';
 
-const MAX_RECORDING_MS = 3 * 60_000;
+/** حد التسجيل: الكلام الأطول يضعف دقة التفريغ. تنبيه قبل النهاية بـ 30 ثانية */
+export const MAX_RECORDING_MS = 3 * 60_000;
+const WARN_BEFORE_MS = 30_000;
 
 function pickMimeType(): string | undefined {
   const candidates = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus'];
@@ -25,7 +28,10 @@ export interface VoiceRecorder {
   cancel(): void;
 }
 
-export function useVoiceRecorder(): VoiceRecorder {
+/** onAutoStop: يستلم التسجيل إذا توقف وحده عند الحد */
+export function useVoiceRecorder(opts: { onAutoStop?(blob: Blob): void } = {}): VoiceRecorder {
+  const optsRef = useRef(opts);
+  optsRef.current = opts;
   const [status, setStatus] = useState<RecorderStatus>('idle');
   const [error, setError] = useState<string | null>(null);
   const [elapsedMs, setElapsedMs] = useState(0);
@@ -37,6 +43,8 @@ export function useVoiceRecorder(): VoiceRecorder {
   const chunksRef = useRef<Blob[]>([]);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const stopResolverRef = useRef<((b: Blob | null) => void) | null>(null);
+  /** تسجيل توقف وحده عند الحد: يبقى هنا حتى يطلبه stop() بدل ما يضيع */
+  const autoBlobRef = useRef<Blob | null>(null);
 
   const cleanup = useCallback(() => {
     if (timerRef.current) clearInterval(timerRef.current);
@@ -54,7 +62,9 @@ export function useVoiceRecorder(): VoiceRecorder {
     if (!rec || rec.state === 'inactive') {
       cleanup();
       setStatus('idle');
-      return Promise.resolve(null);
+      const saved = autoBlobRef.current;
+      autoBlobRef.current = null;
+      return Promise.resolve(saved);
     }
     return new Promise((resolve) => {
       stopResolverRef.current = resolve;
@@ -64,6 +74,7 @@ export function useVoiceRecorder(): VoiceRecorder {
 
   const start = useCallback(async () => {
     if (recorderRef.current) return;
+    autoBlobRef.current = null;
     setError(null);
     setStatus('requesting');
     try {
@@ -89,18 +100,29 @@ export function useVoiceRecorder(): VoiceRecorder {
         chunksRef.current = [];
         cleanup();
         setStatus('idle');
-        stopResolverRef.current?.(blob);
+        if (stopResolverRef.current) stopResolverRef.current(blob);
+        else if (blob && optsRef.current.onAutoStop) optsRef.current.onAutoStop(blob);
+        else autoBlobRef.current = blob;
         stopResolverRef.current = null;
       };
       recorderRef.current = rec;
       rec.start(250);
 
       const startedAt = Date.now();
+      let warned = false;
       setElapsedMs(0);
       timerRef.current = setInterval(() => {
         const ms = Date.now() - startedAt;
         setElapsedMs(ms);
-        if (ms >= MAX_RECORDING_MS) void stop();
+        if (!warned && ms >= MAX_RECORDING_MS - WARN_BEFORE_MS) {
+          warned = true;
+          useAppStore.getState().notify(tr('بقيت 30 ثانية على حد التسجيل (3 دقائق). سجّل الباقي في مقطع جديد.'), 'warn');
+        }
+        if (ms >= MAX_RECORDING_MS) {
+          const rec = recorderRef.current;
+          if (rec && rec.state !== 'inactive') rec.stop();
+          useAppStore.getState().notify(tr('توقف التسجيل عند 3 دقائق، وما سجّلته محفوظ.'), 'info');
+        }
       }, 200);
       setStatus('recording');
     } catch (err) {

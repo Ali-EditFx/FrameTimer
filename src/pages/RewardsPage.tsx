@@ -3,7 +3,7 @@
  * مكتبة الألعاب للأغلفة ومكان التشغيل فقط — ماكو زر لعب مباشر بالمكتبة.
  */
 import { useEffect, useState } from 'react';
-import { Car, Check, Clapperboard, Download, Gamepad2, Gift, ImagePlus, Lock, Moon, Pencil, Play, Plus, RotateCcw, Sparkles, Square, Store, Trash2, Trophy, UtensilsCrossed, X } from 'lucide-react';
+import { Car, Check, Clapperboard, Download, FolderOpen, Gamepad2, Gift, ImagePlus, Lock, Moon, Pencil, Play, Plus, RotateCcw, Sparkles, Square, Store, Trash2, Trophy, UtensilsCrossed, X } from 'lucide-react';
 import { Achievements } from '@/components/Achievements';
 import { useDailyStore, type DayType } from '@/store/useDailyStore';
 import { Card, Empty, imageUrl, Modal, PageHeader, Pills, Stepper } from '@/components/ui';
@@ -32,7 +32,7 @@ const FOR_DAY: Record<DayType, Array<[RewardKind, string, number, number]>> = {
   work: [['watch', tr('حلقة مسلسل'), 50, 4], ['food', tr('قهوة بمكان حلو'), 45, 3], ['outing', tr('تمشية'), 40, 2]],
   busy: [['rest', tr('تمدد بدون تلفون'), 30, 3], ['food', tr('أكلتك المفضلة'), 60, 5], ['rest', tr('حمام دافي طويل'), 40, 4]],
   freelance: [['custom', tr('شي تشتريه لنفسك'), 60, 10], ['outing', tr('طلعة ويا صديق'), 180, 8], ['watch', tr('فلم'), 120, 6]],
-  study: [['rest', tr('قيلولة'), 20, 2], ['watch', tr('يوتيوب بدون ذنب'), 40, 3], ['custom', tr('رسم أو رياضة'), 60, 4]],
+  study: [['outing', tr('تمشية'), 40, 2], ['watch', tr('يوتيوب بدون ذنب'), 40, 3], ['custom', tr('رسم أو رياضة'), 60, 4]],
   rest: [['watch', tr('فلم'), 120, 1], ['outing', tr('زيارة الأهل'), 120, 1], ['food', tr('حلويات من برة'), 30, 1]],
   sleep: [['rest', tr('نومة بلا منبه'), 480, 2], ['rest', tr('حمام دافي طويل'), 40, 1], ['rest', tr('قيلولة'), 20, 1]],
   custom: [['food', tr('جاي وكعك'), 20, 1], ['outing', tr('فرّة بالسيارة'), 60, 4], ['watch', tr('مباراة'), 110, 4]],
@@ -316,7 +316,7 @@ function GameEditor({ initial, onClose }: { initial: Game; onClose(): void }) {
   );
 }
 
-function SteamImport({ onClose }: { onClose(): void }) {
+function SteamImport({ source, onClose }: { source: 'steam' | 'folder'; onClose(): void }) {
   const have = useRewardStore((s) => s.games);
   const addGames = useRewardStore((s) => s.addGames);
   const notify = useAppStore((s) => s.notify);
@@ -326,13 +326,15 @@ function SteamImport({ onClose }: { onClose(): void }) {
 
   useEffect(() => {
     if (!ft) return setError(tr('هذا يشتغل بس داخل البرنامج على الويندوز.'));
-    void ft.games.scanSteam().then((res) => {
-      if (!res.ok) return setError(res.error ?? tr('ما لكيت ستيم'));
+    const run = source === 'steam' ? ft.games.scanSteam() : ft.games.scanFolder();
+    void run.then((res) => {
+      if (!res) return onClose();
+      if (!res.ok) return setError(res.error ?? tr('لم أجد Steam'));
       const fresh = (res.data ?? []).filter((g) => !have.some((h) => h.id === g.id));
       setFound(fresh);
       setPicked(new Set(fresh.map((g) => g.id)));
     });
-  }, [have]);
+  }, [have, source]);
 
   const toggle = (id: string) =>
     setPicked((s) => {
@@ -343,11 +345,11 @@ function SteamImport({ onClose }: { onClose(): void }) {
     });
 
   return (
-    <Modal label={tr('ألعاب ستيم')} onClose={onClose} width="max-w-3xl">
+    <Modal label={source === 'steam' ? tr('ألعاب ستيم') : tr('ألعاب من مجلد')} onClose={onClose} width="max-w-3xl">
       {error ? (
         <p className="text-muted text-[13px]">{error}</p>
       ) : !found ? (
-        <p className="text-muted text-[13px]">{tr('دا ندوّر بمكتبات ستيم…')}</p>
+        <p className="text-muted text-[13px]">{source === 'steam' ? tr('نبحث في مكتبات Steam على كل الأقراص…') : tr('نقرأ المجلد…')}</p>
       ) : !found.length ? (
         <p className="text-muted text-[13px]">{tr('كل ألعابك مضافة.')}</p>
       ) : (
@@ -402,7 +404,7 @@ export function RewardsPage() {
   const day = useDailyStore((s) => s.type);
   const [editReward, setEditReward] = useState<Reward | null>(null);
   const [editGame, setEditGame] = useState<Game | null>(null);
-  const [steam, setSteam] = useState(false);
+  const [steam, setSteam] = useState<'steam' | 'folder' | false>(false);
 
   const hero = rewards.filter((r) => !r.claimedAt).sort((a, b) => rewardProgress(b, tasks).ratio - rewardProgress(a, tasks).ratio)[0];
   const heroGame = games.find((g) => g.id === hero?.gameId);
@@ -490,9 +492,13 @@ export function RewardsPage() {
       <section aria-label={tr('مكتبة الألعاب')} className="flex flex-col gap-2.5">
         <div className="flex items-center gap-2">
           <span className="ft-section-title flex-1">{tr('مكتبة الألعاب')}</span>
-          <button type="button" className="ft-btn h-8! text-[12.5px]!" onClick={() => setSteam(true)}>
+          <button type="button" className="ft-btn h-8! text-[12.5px]!" onClick={() => setSteam('steam')}>
             <Download size={14} />
             {tr('من ستيم')}
+          </button>
+          <button type="button" className="ft-btn h-8! text-[12.5px]!" onClick={() => setSteam('folder')} title={tr('لألعاب خارج ستيم: اختر المجلد الذي فيه ألعابك')}>
+            <FolderOpen size={14} />
+            {tr('من مجلد')}
           </button>
           <button type="button" className="ft-btn h-8! text-[12.5px]!" onClick={() => setEditGame({ id: `game_${Date.now().toString(36)}`, name: '', launch: '' })}>
             <Plus size={14} />
@@ -522,7 +528,7 @@ export function RewardsPage() {
 
       {editReward && <RewardEditor initial={editReward} onClose={() => setEditReward(null)} />}
       {editGame && <GameEditor initial={editGame} onClose={() => setEditGame(null)} />}
-      {steam && <SteamImport onClose={() => setSteam(false)} />}
+      {steam && <SteamImport source={steam} onClose={() => setSteam(false)} />}
     </div>
   );
 }

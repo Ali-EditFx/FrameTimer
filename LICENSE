@@ -1,29 +1,46 @@
-MIT License
+FrameTimer (فريم تايمر) — Source-Available License
+Copyright (c) 2026 Ali Faris (علي فارس). All rights reserved.
 
-Copyright (c) 2026 Ali Faris (علي فارس)
+The source code is published so people can read it, check what it does with
+their data, build it for themselves and suggest fixes. It is NOT open-source in
+the OSI sense, and it is NOT public domain.
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+You MAY:
+  1. Read and study the source code.
+  2. Build and run the app on your own computers for personal, non-commercial use.
+  3. Modify it for your own private use.
+  4. Send fixes or improvements back to the author (issues / pull requests).
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+You may NOT, without written permission from the author:
+  1. Redistribute the app or the source code, modified or not, in whole or in part.
+  2. Publish it, or a derivative of it, under another name, logo or author.
+  3. Sell it, bundle it in a paid product, or use it in a commercial service.
+  4. Remove or change this notice, the copyright line, or the in-app credit
+     "made by Ali Faris".
+  5. Use this code (or substantial parts of it) to train or fine-tune AI models,
+     or have an AI system copy, rewrite or "clean-room" it to get around this license.
+
+Contact for permission: alifarismuhi72@gmail.com
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+IMPLIED. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY ARISING FROM THE SOFTWARE OR ITS USE. AI models the user adds
+themselves are used at the user's own risk.
+
+---
+
+بالعربية (ملخّص): الكود معروض للقراءة والاستخدام الشخصي فقط. يُمنع إعادة نشره أو
+بيعه أو نشره باسم آخر أو إزالة اسم المطوّر، ويُمنع استخدامه لتدريب نماذج الذكاء
+الاصطناعي أو نسخه عبرها، إلا بإذن مكتوب من علي فارس.
 
 ---
 
 Third-party content shipped with the app keeps its own terms:
 - Quran text (src/data/quran.json): from the quran-json package v3.1.2 (https://github.com/risan/quran-json), text unchanged; see its licence.
 - Adhkar (src/data/adhkar.json): from https://github.com/rn0x/Adhkar-json, text unchanged; see its licence.
+- Hisn al-Muslim (src/data/hisn.json): by Sheikh Saeed bin Ali bin Wahf Al-Qahtani, from the official site hisnmuslim.com, text unchanged.
+- Tafsir: Al-Tafsir Al-Muyassar (King Fahd Complex), fetched at run time from api.alquran.cloud, not bundled.
+- Adhan recordings (public/sounds/adhan): from Wikimedia Commons, CC0 1.0 and public domain; see public/sounds/adhan/CREDITS.txt.
+- Notebook fonts (public/fonts/nb): each under its own licence (SIL OFL 1.1, or free fonts from arfonts.net); the licence file sits next to each font, and the list is in src/data/fonts/open.json.
 - Recitations are streamed or downloaded from mp3quran.net, not bundled.
 - AI models are downloaded by the user from Hugging Face, each under its own licence (Apache-2.0 / Gemma terms).

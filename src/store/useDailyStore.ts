@@ -9,7 +9,13 @@ interface DailyState {
   type: DayType | null;
   custom: string;
   setAt: number;
+  /** أيام سمّاها المستخدم بنفسه: تنحفظ كقوالب */
+  saved: string[];
+  /** اقتراحات المستخدم لكل نوع يوم (المفتاح: نوع اليوم أو custom:الاسم) */
+  ideas: Record<string, string[]>;
   choose(type: DayType | null, custom?: string): void;
+  forget(name: string): void;
+  setIdeas(key: string, list: string[]): void;
 }
 
 const MIN_HOURS = 8;
@@ -23,8 +29,20 @@ export const useDailyStore = create<DailyState>()(
       type: null,
       custom: '',
       setAt: 0,
-      choose: (type, custom = '') => set({ type, custom: custom.trim().slice(0, 60), setAt: Date.now() }),
+      saved: [],
+      ideas: {},
+      choose: (type, custom = '') =>
+        set((s) => {
+          const name = custom.trim().slice(0, 60);
+          return { type, custom: name, setAt: Date.now(), saved: type === 'custom' && name && !s.saved.includes(name) ? [...s.saved, name].slice(-20) : s.saved };
+        }),
+      forget: (name) => set((s) => ({ saved: s.saved.filter((x) => x !== name) })),
+      setIdeas: (key, list) => set((s) => ({ ideas: { ...s.ideas, [key]: [...new Set(list.map((x) => x.trim().slice(0, 60)).filter(Boolean))].slice(0, 20) } })),
     }),
-    { name: 'ft-daily-v1', storage: persistStorage<Pick<DailyState, 'type' | 'custom' | 'setAt'>>(), partialize: ({ type, custom, setAt }) => ({ type, custom, setAt }) },
+    {
+      name: 'ft-daily-v1',
+      storage: persistStorage<Pick<DailyState, 'type' | 'custom' | 'setAt' | 'saved' | 'ideas'>>(),
+      partialize: ({ type, custom, setAt, saved, ideas }) => ({ type, custom, setAt, saved, ideas }),
+    },
   ),
 );

@@ -37,6 +37,8 @@ interface ProjectState {
   removeInboxFile(fileId: ID): void;
   /** undefined = بدون ديدلاين */
   setDeadline(id: ID, deadline: number | undefined): void;
+  /** يعلن المشروع مكتملاً أو يرجعه */
+  setCompleted(id: ID, done: boolean): void;
   /** كم ساعة تشتغل باليوم عادةً — لحساب «يكفي الوقت؟» */
   workHoursPerDay: number;
   setWorkHours(h: number): void;
@@ -53,6 +55,7 @@ export const useProjectStore = create<ProjectState>()(
       workHoursPerDay: 6,
 
       setDeadline: (id, deadline) => set((s) => ({ projects: s.projects.map((p) => (p.id === id ? { ...p, deadline, updatedAt: Date.now() } : p)) })),
+      setCompleted: (id, done) => set((s) => ({ projects: s.projects.map((p) => (p.id === id ? { ...p, completedAt: done ? Date.now() : undefined, updatedAt: Date.now() } : p)) })),
       setWorkHours: (h) => set({ workHoursPerDay: Math.min(16, Math.max(1, Math.round(h))) }),
 
       upsertFromParsed(parsed) {

@@ -268,12 +268,15 @@ if ($Dev) {
   if (-not $needBuild) { $needBuild = (Get-NewestWrite $sources) -gt (Get-Item -LiteralPath $exe).LastWriteTimeUtc }
 
   if ($needBuild) {
-    $running = Get-Process -Name 'FrameTimer' -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe }
+    # كل عمليات البرنامج، ومنها العمليات الفرعية المتبقية التي لا يظهر مسارها، تُعرف من سطر تشغيلها
+    $mine = { Get-CimInstance Win32_Process -Filter "Name='FrameTimer.exe'" -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -like "*$exe*" } }
+    $running = & $mine
     if ($running) {
       Write-Info 'closing the running FrameTimer to update it...'
-      $running | ForEach-Object { $_.CloseMainWindow() | Out-Null }
+      $running | ForEach-Object { (Get-Process -Id $_.ProcessId -ErrorAction SilentlyContinue).CloseMainWindow() | Out-Null }
       Start-Sleep -Seconds 3
-      Get-Process -Name 'FrameTimer' -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe } | Stop-Process -Force
+      & $mine | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+      Start-Sleep -Seconds 1
     }
     Push-Location $Root
     try {

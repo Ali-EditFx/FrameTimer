@@ -4,7 +4,7 @@
  */
 import { useEffect, useState } from 'react';
 import { Battery, Clapperboard, Gift, Headphones, Pause, Play, Plus, RotateCcw, SkipForward, SlidersHorizontal, Wind, Zap } from 'lucide-react';
-import { BigDigits, CustomDurations, FilmStrip, PlayheadTimeline, PresetBar, SmpteCounter, StatusIndicators } from '@/components/TimerDial';
+import { BigDigits, CustomDurations, FilmStrip, PlayheadTimeline, PresetBar, QuickDurations, SmpteCounter, StatusIndicators } from '@/components/TimerDial';
 import { Card, imageUrl, Pills } from '@/components/ui';
 import { DayTimeline } from '@/components/DayTimeline';
 import { ForecastOptions } from '@/components/ForecastOptions';
@@ -309,6 +309,7 @@ function Tools() {
           {tr('طاقتي')}
         </button>
       </div>
+      <QuickDurations />
       {presets && (
         <div className="flex flex-col gap-2 border-t border-line pt-3">
           <PresetBar />

@@ -2,6 +2,8 @@
 import { useEffect, useState } from 'react';
 import { AlarmClock, Brain, Info, Palette, Coffee, Database, ExternalLink, Keyboard, Plus, Save, Server, Settings2, ShieldCheck, Timer, Trash2 } from 'lucide-react';
 import { PageHeader, Pills } from '@/components/ui';
+import { useUiStore } from '@/store/useUiStore';
+import { useLifeStore } from '@/store/useLifeStore';
 import { Switch } from '@/components/FocusLockMenu';
 import {
   AlarmSection,
@@ -81,6 +83,16 @@ function GeneralSection() {
             ]}
           />
         </Row>
+        <Row title={tr('أسئلة البداية')} hint={tr('تُعيد عرض أسئلة البداية (العمر والوزن والطول والنوم…). مهامك وخططك تبقى كما هي.')}>
+          <button type="button" className="ft-btn" onClick={() => useLifeStore.setState({ onboarded: false })}>
+            {tr('اعرضها مرة أخرى')}
+          </button>
+        </Row>
+        <Row title={tr('جولة في البرنامج')} hint={tr('تمرّ على أقسام البرنامج وتشرح كل قسم باختصار.')}>
+          <button type="button" className="ft-btn" onClick={() => useUiStore.getState().set({ touring: true })}>
+            {tr('ابدأ الجولة')}
+          </button>
+        </Row>
       </Card>
       <Card title={tr('الشغل')}>
         <Row title={tr('نوع الشغل الحالي')} hint={tr('مونتاج = مراحل المونتاج. يومي = مهام عادية للحياة والدراسة.')}>
@@ -153,7 +165,17 @@ function AssistantSection() {
               </option>
             ))}
           </select>
+          <button type="button" className="ft-btn" disabled={!ft} onClick={async () => {
+            const p = await ft?.ai.pickModel();
+            if (!p) return;
+            setModels((await ft?.ai.listModels()) ?? []);
+            setModelPath(p);
+            setTimeout(refresh, 300);
+          }}>
+            {tr('موديل من جهازي…')}
+          </button>
         </Row>
+        <p className="text-faint py-2 text-[12px] leading-relaxed">{tr('تنبيه: الموديلات التي تضيفها بنفسك غير مجرّبة مع البرنامج، وقد لا تفهم الأوامر أو تعطي إجابات غير مناسبة. نحن غير مسؤولين عن أي نتيجة من موديل لم نوفّره.')}</p>
         <Row title={tr('شغّله تلقائياً')} hint={tr('أول ما تفتح المساعد أو التهدئة. يطفى وحده وقت اللعب.')}>
           <Switch checked={autoStart} onChange={setAutoStart} label={tr('شغّله تلقائياً')} />
         </Row>

@@ -55,6 +55,10 @@
       {
         "from": "build/pack/companion_hub",
         "to": "companion_hub"
+      },
+      {
+        "from": "electron/ocr.ps1",
+        "to": "ocr.ps1"
       }
     ],
     "win": {
@@ -80,5 +84,5 @@
       "shortcutName": "FrameTimer"
     }
   },
-  "license": "MIT"
+  "license": "SEE LICENSE IN LICENSE"
 }

@@ -67,6 +67,8 @@ export interface EditorTask {
   /** الدقائق المركّزة الفعلية المحتسبة لهذه المهمة */
   spentMinutes: number;
   notes?: string;
+  /** لون المهمة في التايملاين (#rrggbb)؛ بدونه لون تلقائي */
+  color?: string;
   source: TaskSource;
   createdAt: Timestamp;
   updatedAt: Timestamp;
@@ -119,6 +121,8 @@ export interface EditorProject {
   inboxFiles?: InboxFile[];
   /** لون تمييز اختياري */
   color?: string;
+  /** وقت إعلان اكتمال المشروع (من الألبوم) */
+  completedAt?: Timestamp;
   createdAt: Timestamp;
   updatedAt: Timestamp;
   lastOpenedAt?: Timestamp;
@@ -443,7 +447,7 @@ export interface DisplayInfo {
  * النقاط والمتجر
  * ============================================================ */
 
-export type SkinId = 'ember' | 'paper' | 'adobe-charcoal' | 'davinci-slate' | 'pure-oled' | 'warm-studio' | 'cool-silver-glass' | 'forest' | 'midnight' | 'plum' | 'sunset' | 'sand' | 'rose';
+export type SkinId = 'ember' | 'paper' | 'adobe-charcoal' | 'davinci-slate' | 'pure-oled' | 'warm-studio' | 'cool-silver-glass' | 'forest' | 'midnight' | 'plum' | 'sunset' | 'sand' | 'rose' | 'ocean-deep' | 'olive' | 'copper' | 'cherry' | 'lavender' | 'graphite-lime' | 'desert-night' | 'arctic' | 'teal' | 'coffee' | 'storm' | 'emerald';
 export type LogoId = 'timeline_blade' | 'keyframe_diamond' | 'cinema_lens' | 'golden_clapper' | 'frame_4k' | 'waveform' | 'film_reel' | 'crown';
 export type AmbientSoundId =
   | 'rain'
@@ -456,8 +460,12 @@ export type AmbientSoundId =
   | 'brown'
   | 'pink'
   | 'tape_hiss'
-  | 'room_tone';
-export type AlarmToneId = 'studio_bell' | 'digital_pulse' | 'deep_focus' | 'cinema_bell' | 'studio_click';
+  | 'room_tone'
+  | 'fan'
+  | 'airplane'
+  | 'waterfall'
+  | 'underwater';
+export type AlarmToneId = 'studio_bell' | 'digital_pulse' | 'deep_focus' | 'cinema_bell' | 'studio_click' | 'marimba' | 'kalimba' | 'singing_bowl' | 'harp_rise' | 'soft_chime' | 'gong' | 'piano_chord' | 'retro_coin';
 
 export type ShopCategory = 'skin' | 'logo' | 'timer_style' | 'ambient' | 'alarm';
 
@@ -511,6 +519,8 @@ export interface PointTransaction {
 export interface GamificationState {
   points: number;
   totalEarned: number;
+  /** مجموع خصومات كسر القفل والطوارئ (للّيدربورد) */
+  penalties?: number;
   streakDays: number;
   lastStreakDate?: string; // YYYY-MM-DD
   unlockedItemIds: ID[];
@@ -949,6 +959,8 @@ export interface FrameTimerAPI {
   games: {
     /** ألعاب ستيم المثبتة مع أغلفتها من ذاكرة ستيم المحلية */
     scanSteam(): Promise<IpcResult<Game[]>>;
+    /** يسأل عن مجلد ألعاب ويقرأ ما فيه؛ null = ألغى الاختيار */
+    scanFolder(): Promise<IpcResult<Game[]> | null>;
     launch(target: string): Promise<IpcResult>;
     pickExe(): Promise<string | null>;
     /** ينسخ الصورة داخل بيانات البرنامج ويرجع مسارها */
@@ -986,6 +998,9 @@ export interface FrameTimerAPI {
     setFolders(list: string[]): void;
     /** موديلات gguf الموجودة (ai\models و LM Studio) */
     listModels(): Promise<Array<{ path: string; name: string; sizeGb: number }>>;
+    pickModel(): Promise<string | null>;
+    /** صورة (base64) ← نص بقارئ ويندوز */
+    ocr(base64: string): Promise<IpcResult<string>>;
     /** ينزل الموديل الخفيف (يكمل من مكانه إذا انقطع) */
     /** id من data/aiModels.ts */
     download(id: string): Promise<IpcResult>;

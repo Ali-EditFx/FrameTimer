@@ -9,9 +9,20 @@ import type { AiStatus } from '@/types/app';
 
 const gb = (n: number) => `${(n / 1e9).toFixed(1)} GB`;
 
+type Device = 'pc' | 'laptop-gpu' | 'laptop';
+const DEVICES: { id: Device; label: string; pick: string }[] = [
+  { id: 'pc', label: 'حاسبة مكتبية', pick: 'light' },
+  { id: 'laptop-gpu', label: 'لابتوب فيه كرت شاشة', pick: 'light' },
+  { id: 'laptop', label: 'لابتوب بلا كرت شاشة أو رام 8 جيجا', pick: 'tiny' },
+];
+/** تخمين أولي فقط: المتصفح لا يذكر أكثر من 8 جيجا، فأقل من 8 = جهاز ضعيف أكيد، والباقي يختاره المستخدم */
+const guess = (): Device => (((navigator as { deviceMemory?: number }).deviceMemory ?? 8) < 8 ? 'laptop' : 'pc');
+
 export function ModelPicker({ status, refresh }: { status: AiStatus; refresh(): void }) {
   const notify = useAppStore((s) => s.notify);
   const [busy, setBusy] = useState(false);
+  const [device, setDevice] = useState<Device>(guess);
+  const best = DEVICES.find((x) => x.id === device)!.pick;
   const d = status.download;
   const active = !!d || busy;
   useEffect(() => {
@@ -32,8 +43,19 @@ export function ModelPicker({ status, refresh }: { status: AiStatus; refresh(): 
   };
 
   return (
+    <div className="flex w-full flex-col gap-3">
+    <div className="flex flex-wrap items-center gap-2 text-[13px]">
+      <span className="text-muted">{tr('ما نوع جهازك؟')}</span>
+      <div className="ft-segmented" role="radiogroup" aria-label={tr('ما نوع جهازك؟')}>
+        {DEVICES.map((x) => (
+          <button key={x.id} type="button" role="radio" aria-checked={device === x.id} data-active={device === x.id} className="px-2.5 text-[12.5px]" onClick={() => setDevice(x.id)}>
+            {tr(x.label)}
+          </button>
+        ))}
+      </div>
+    </div>
     <div className="grid w-full grid-cols-[repeat(auto-fit,minmax(210px,1fr))] gap-3">
-      {AI_MODELS.map((m) => {
+      {AI_MODELS.map((m) => ({ ...m, recommended: m.id === best })).map((m) => {
         const have = status.have.includes(m.id);
         const mine = d?.id === m.id;
         return (
@@ -46,7 +68,7 @@ export function ModelPicker({ status, refresh }: { status: AiStatus; refresh(): 
             <p className="text-faint text-[12px]">
               <span dir="ltr">{m.name}</span> · {m.by} · <span dir="ltr">{gb(m.size)}</span>
               <br />
-              {tr('يحتاج حوالي {0} جيجا من ذاكرة كرت الشاشة', m.needGb)}
+              {tr('يحتاج حوالي {0} جيجا من ذاكرة كرت الشاشة أو الرام', m.needGb)}
             </p>
             {mine ? (
               <div className="mt-auto flex flex-col gap-1.5">
@@ -79,6 +101,7 @@ export function ModelPicker({ status, refresh }: { status: AiStatus; refresh(): 
           </article>
         );
       })}
+    </div>
     </div>
   );
 }

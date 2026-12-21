@@ -1,12 +1,12 @@
 /** قسمين بالإعدادات: الشكل والتخصيص، وحول البرنامج (التحديث، الأعطال، الخصوصية، الحقوق). */
 import { useEffect, useState } from 'react';
-import { Check, ExternalLink, FolderOpen, Star } from 'lucide-react';
+import { Check, ExternalLink, FolderOpen, Mail, Star } from 'lucide-react';
 import { Pills } from '@/components/ui';
 import { Switch } from '@/components/FocusLockMenu';
 import { Row, SettingsCard as Card } from '@/components/SettingsPanel';
 import { NAV } from '@/components/layout/SideNav';
 import { AppLogo } from '@/components/brand/AppLogo';
-import { CRASH_ENDPOINT, CREDIT_AR, CREDIT_EN, REPO } from '@/data/project';
+import { CONTACT, CRASH_ENDPOINT, CREDIT_AR, CREDIT_EN, REPO } from '@/data/project';
 import { ft } from '@/lib/bridge';
 import { k, lang, tr } from '@/lib/i18n';
 import { useAppStore } from '@/store/useAppStore';
@@ -187,7 +187,24 @@ export function AboutSection() {
           )}
         </Row>
       </Card>
+      <Card title={tr('تواصل معي')}>
+        <div className="flex flex-wrap gap-2 py-3">
+          <button type="button" className="ft-btn" onClick={() => open(`mailto:${CONTACT.email}`)}>
+            <Mail size={14} />
+            {CONTACT.email}
+          </button>
+          <button type="button" className="ft-btn" onClick={() => open(CONTACT.x)}>
+            <ExternalLink size={14} />X · @AliEditFX
+          </button>
+          <button type="button" className="ft-btn" onClick={() => open(CONTACT.instagram)}>
+            <ExternalLink size={14} />Instagram · @ali15faris
+          </button>
+        </div>
+      </Card>
       <Card title={tr('الأعطال')}>
+        <Row title={tr('عدّاد الاستخدام المجهول')} hint={tr('مرة واحدة يومياً: رقم عشوائي ورقم الإصدار فقط، ليعرف المطوّر كم شخصاً يستخدم البرنامج.')}>
+          <Switch checked={sys.usagePing} onChange={(usagePing) => sys.set({ usagePing })} label={tr('عدّاد الاستخدام المجهول')} />
+        </Row>
         <Row title={tr('إرسال أعطال البرنامج')} hint={CRASH_ENDPOINT ? tr('نوع العطل ومكانه بالكود ورقم النسخة بس. بدون أسماء ولا ملفات ولا كلامك.') : tr('هالنسخة ما ترسل شي وحدها. العطل ينحفظ بمجلد وتكدر ترسله بيدك.')}>
           <Switch checked={sys.crashReports} onChange={(crashReports) => sys.set({ crashReports })} label={tr('إرسال أعطال البرنامج')} />
         </Row>

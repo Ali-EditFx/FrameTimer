@@ -2,6 +2,8 @@
  * الخلفية اليومية (مرة وحدة في App): الأذان، التذكيرات، النسخ التلقائي، التحديث، والأعطال.
  * قاعدة التذكيرات: ماكو شي أثناء جلسة تركيز (غير الصلاة والعين إذا مفعّلة)، وواحد بس كل 20 دقيقة.
  */
+import { pingUsage, useLeaderboardStore } from '@/store/useLeaderboardStore';
+import { useGamificationStore } from '@/store/useGamificationStore';
 import { useEffect } from 'react';
 import { previewAlarm, stopAlarm } from '@/audio/alarmEngine';
 import { imageUrl } from '@/components/ui';
@@ -30,6 +32,25 @@ const PRAYER_WINDOW = 90_000;
 const STAR_AFTER_DAYS = 7;
 
 let adhan: HTMLAudioElement | null = null;
+/** أذانات مدمجة (Wikimedia Commons: CC0 / ملكية عامة — public/sounds/adhan/CREDITS.txt) */
+export const BUILTIN_ADHAN = [
+  { id: 'builtin:aaqib', label: 'أذان بصوت عاقب عزيز', file: 'adhan-aaqib-azeez.mp3' },
+  { id: 'builtin:fakhri', label: 'أذان بصوت صباح فخري', file: 'adhan-sabah-fakhri.mp3' },
+] as const;
+export const adhanUrl = (file: string): string => {
+  const b = BUILTIN_ADHAN.find((x) => x.id === file) ?? (!file ? BUILTIN_ADHAN[0] : null);
+  return b ? new URL(`sounds/adhan/${b.file}`, document.baseURI).href : imageUrl(file)!;
+};
+let preview: HTMLAudioElement | null = null;
+/** تجربة صوت الأذان من الإعدادات؛ الضغط مرة ثانية يوقفه */
+export function previewAdhan(file: string, volume: number): boolean {
+  if (preview) return (preview.pause(), (preview = null), false);
+  preview = new Audio(adhanUrl(file));
+  preview.volume = volume;
+  preview.onended = () => (preview = null);
+  void preview.play().catch(() => (preview = null));
+  return true;
+}
 export function stopAdhan(): void {
   adhan?.pause();
   adhan = null;
@@ -39,8 +60,8 @@ export function playAdhan(): void {
   stopAdhan();
   const f = useFaithStore.getState();
   const tone = () => previewAlarm('deep_focus');
-  if (f.adhan !== 'sound' || !f.adhanFile) return tone();
-  adhan = new Audio(imageUrl(f.adhanFile));
+  if (f.adhan !== 'sound') return tone();
+  adhan = new Audio(adhanUrl(f.adhanFile));
   adhan.volume = f.adhanVolume;
   adhan.play().catch(tone);
 }
@@ -63,6 +84,15 @@ export function useLifeBridge(): void {
   useEffect(() => {
     applyUi(useUiStore.getState());
     return useUiStore.subscribe(applyUi);
+  }, []);
+
+  // لوحة المتصدرين: مزامنة بعد كل كسب أو خصم (بحد أدنى 5 دقائق بين كل إرسال)، وعدّاد الاستخدام المجهول
+  useEffect(() => {
+    if (useSystemStore.getState().usagePing) void ft?.extras.version().then((v: string) => pingUsage(v));
+    void useLeaderboardStore.getState().sync();
+    return useGamificationStore.subscribe((s, p) => {
+      if (s.totalEarned !== p.totalEarned || s.penalties !== p.penalties) void useLeaderboardStore.getState().sync();
+    });
   }, []);
 
   // الأعطال: تنحفظ محلياً، وترسل بس إذا المستخدم سامح
@@ -111,7 +141,14 @@ export function useLifeBridge(): void {
           }
         }
         const hour = date.getHours();
-        if (f.remindAdhkar && !focusing && ((hour >= 6 && hour < 10 && once('adhkar-am')) || (hour >= 17 && hour < 20 && once('adhkar-pm')))) {
+        // مرة وحدة باليوم لكل وقت، محفوظة حتى لو انعاد تشغيل البرنامج
+        const savedOnce = (slot: string) => {
+          const key = `frametimer-adhkar-${slot}`;
+          if (localStorage.getItem(key) === day) return false;
+          localStorage.setItem(key, day);
+          return true;
+        };
+        if (f.remindAdhkar && !focusing && ((hour >= 6 && hour < 10 && savedOnce('am')) || (hour >= 17 && hour < 20 && savedOnce('pm')))) {
           tell(hour < 12 ? tr('أذكار الصباح') : tr('أذكار المساء'), tr('خمس دقايق بصفحة «ديني»'));
           lastAny = now;
         }
@@ -128,7 +165,9 @@ export function useLifeBridge(): void {
           lastAny = now;
           tell(title, body);
         };
-        const awake = awakeRatio(life.profile.wake, life.profile.sleep, date);
+        const irregular = !!life.profile.sleepIrregular;
+        // نوم غير منتظم: نوزّع هدف المي على يوم افتراضي، ولا نذكّر بموعد النوم
+        const awake = irregular ? awakeRatio('08:00', '00:00', date) : awakeRatio(life.profile.wake, life.profile.sleep, date);
         const drunk = life.water[day] ?? 0;
         if (r.water && awake > 0.08 && awake < 1 && now - last.water >= WATER_GAP && drunk + life.cupMl < waterGoal(life.profile) * awake) {
           last.water = now;
@@ -137,7 +176,7 @@ export function useLifeBridge(): void {
           say(tr('قوم تمشى شوية'), tr('صارلك فترة طويلة كاعد، دقيقتين حركة تكفي'));
         } else if (r.food && awake > 0.35 && awake < 0.6 && !(life.meals[day] ?? []).length && once('food')) {
           say(tr('أكلت اليوم؟'), tr('ما سجلت أي وجبة لحد هسه'));
-        } else if (r.sleep && awake > 0.96 && awake < 1 && once('sleep')) {
+        } else if (r.sleep && !irregular && awake > 0.96 && awake < 1 && once('sleep')) {
           say(tr('قرب وقت نومك'), tr('خفف الضوء وجهّز نفسك'));
         }
       }

@@ -4,6 +4,9 @@
  * اللغة تُقرأ مرة واحدة عند الإقلاع — التبديل يعيد تحميل الواجهة (lib/switchLang.ts).
  */
 import { EN } from './en';
+/** نصوص قديمة باللهجة ← فصحى (المفتاح يبقى كما هو حتى لا تنكسر en.ts) */
+import FUSHA from './fusha.json';
+const AR = FUSHA as Record<string, string>;
 
 export type Lang = 'ar' | 'en';
 /** خارج بادئة ft- حتى لا يدخل في ترحيل الحفظ */
@@ -25,7 +28,7 @@ export const locale = isRtl ? 'ar-u-nu-latn' : 'en-GB';
 type Arg = string | number | null | undefined;
 
 export function tr(ar: string, ...args: Arg[]): string {
-  const text = lang === 'en' ? (EN[ar] ?? ar) : ar;
+  const text = lang === 'en' ? (EN[ar] ?? ar) : (AR[ar] ?? ar);
   return args.length ? text.replace(/\{(\d)\}/g, (_, i) => String(args[Number(i)] ?? '')) : text;
 }
 

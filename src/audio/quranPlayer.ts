@@ -17,6 +17,8 @@ interface PlayerState {
   volume: number;
   repeat: boolean;
   rate: number;
+  /** رقم الآية التي يتلوها القارئ الآن (من توقيتات mp3quran)، null إن لم تتوفر */
+  ayah: number | null;
   play(surah: number): Promise<void>;
   toggle(): void;
   seek(t: number): void;
@@ -29,6 +31,46 @@ interface PlayerState {
 const audio = typeof Audio === 'undefined' ? null : new Audio();
 let lastTick = 0;
 
+/** رقم القارئ في واجهة توقيت الآيات المفتوحة بموقع mp3quran.net */
+const TIMING_READ: Record<string, number> = {
+  'mishary-alafasy': 123,
+  'mahmoud-husary': 118,
+  'muhammad-minshawi': 112,
+  'abdulbasit-abdulsamad': 53,
+  'maher-muaiqly': 102,
+  'yasser-dosari': 92,
+  'abdulrahman-sudais': 54,
+};
+/** بدايات الآيات بالمللي ثانية للسورة الجارية */
+let timing: { ayah: number; start: number }[] = [];
+const timingCache = new Map<string, { ayah: number; start: number }[]>();
+async function loadTiming(reciter: string, surah: number) {
+  timing = [];
+  const read = TIMING_READ[reciter];
+  if (!read) return;
+  const key = `${read}:${surah}`;
+  let t = timingCache.get(key);
+  if (!t) {
+    try {
+      const res = await fetch(`https://www.mp3quran.net/api/v3/ayat_timing?surah=${surah}&read=${read}`, { signal: AbortSignal.timeout(12_000) });
+      const rows = (await res.json()) as { ayah: number; start_time: number }[];
+      t = Array.isArray(rows) ? rows.filter((r) => r.ayah > 0).map((r) => ({ ayah: r.ayah, start: r.start_time })) : [];
+      timingCache.set(key, t);
+    } catch {
+      return; // بلا إنترنت: التلاوة تعمل بدون تظليل
+    }
+  }
+  if (useQuranPlayer.getState().surah === surah) timing = t;
+}
+const ayahAt = (ms: number): number | null => {
+  let found: number | null = null;
+  for (const r of timing) {
+    if (r.start > ms) break;
+    found = r.ayah;
+  }
+  return found;
+};
+
 export const surahUrl = (reciter: string, n: number): string => `${RECITERS.find((r) => r.id === reciter)?.url ?? RECITERS[0].url}${String(n).padStart(3, '0')}.mp3`;
 
 export const useQuranPlayer = create<PlayerState>((set, get) => ({
@@ -40,11 +82,13 @@ export const useQuranPlayer = create<PlayerState>((set, get) => ({
   volume: 0.8,
   repeat: false,
   rate: 1,
+  ayah: null,
 
   async play(surah) {
     if (!audio) return;
     const { reciter } = useFaithStore.getState();
-    set({ surah, loading: true, time: 0, duration: 0 });
+    set({ surah, loading: true, time: 0, duration: 0, ayah: null });
+    void loadTiming(reciter, surah);
     // المنزّلة تشتغل من الحاسبة بدون إنترنت
     const local = await ft?.quran.status(reciter).catch(() => null);
     if (get().surah !== surah) return;
@@ -66,7 +110,8 @@ export const useQuranPlayer = create<PlayerState>((set, get) => ({
   stop() {
     audio?.pause();
     audio?.removeAttribute('src');
-    set({ surah: null, playing: false, loading: false, time: 0, duration: 0 });
+    timing = [];
+    set({ surah: null, playing: false, loading: false, time: 0, duration: 0, ayah: null });
   },
   setVolume(volume) {
     if (audio) audio.volume = volume;
@@ -93,7 +138,8 @@ if (audio) {
       useFaithStore.getState().addListened((now - lastTick) / 1000);
       lastTick = now;
     }
-    useQuranPlayer.setState({ time: audio.currentTime, duration: Number.isFinite(audio.duration) ? audio.duration : 0 });
+    const ayah = ayahAt(audio.currentTime * 1000);
+    useQuranPlayer.setState({ time: audio.currentTime, duration: Number.isFinite(audio.duration) ? audio.duration : 0, ...(ayah !== useQuranPlayer.getState().ayah ? { ayah } : {}) });
   });
   audio.addEventListener('ended', () => {
     const s = useQuranPlayer.getState();

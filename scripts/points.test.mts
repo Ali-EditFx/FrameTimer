@@ -2,9 +2,9 @@
 import assert from 'node:assert/strict';
 import { load } from './_load.mjs';
 
-const { useTaskStore, onTaskEvent, useGamificationStore, useRewardStore, createReward, useProjectStore, useTimerStore, onTimerEvent, SHOP_ITEMS } = await load(`
+const { leaderboardScore, useTaskStore, onTaskEvent, useGamificationStore, useRewardStore, createReward, useProjectStore, useTimerStore, onTimerEvent, SHOP_ITEMS } = await load(`
   export { useTaskStore, onTaskEvent } from '@/store/useTaskStore';
-  export { useGamificationStore } from '@/store/useGamificationStore';
+  export { useGamificationStore, leaderboardScore } from '@/store/useGamificationStore';
   export { useRewardStore, createReward } from '@/store/useRewardStore';
   export { useProjectStore } from '@/store/useProjectStore';
   export { useTimerStore, onTimerEvent } from '@/store/useTimerStore';
@@ -102,6 +102,17 @@ assert.equal(events.at(-1)!.type, 'reset');
 assert.equal(events.at(-1)!.record!.actualMinutes, 12);
 assert.equal(useTimerStore.getState().openSession, null);
 Date.now = realNow;
+
+// الترتيب: الصرف لا يُنقصه، كسر القفل يُنقصه حتى لو الرصيد صفر، والتراجع يرجعه
+useGamificationStore.setState({ points: 0, totalEarned: 100, penalties: 0, transactions: [] });
+points().applyEmergencyExit();
+const hit = leaderboardScore(points());
+assert.ok(hit < 100, 'penalty counts with zero balance');
+useGamificationStore.setState({ points: 500, totalEarned: 100, penalties: 0, transactions: [] });
+points().applyEmergencyExit();
+assert.equal(leaderboardScore(points()), hit);
+points().undoTransaction(points().transactions[0].id);
+assert.equal(leaderboardScore(points()), 100);
 
 console.log('points ok');
 process.exit(0);

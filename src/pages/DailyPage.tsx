@@ -1,9 +1,9 @@
 /** المود اليومي: نوع يومك، تكتب أو تحجي مهامك وتنضاف مرتبة، ومؤقت واحد. بدون مراحل مونتاج. */
 import { useState } from 'react';
-import { BedDouble, BookOpen, Briefcase, Check, Coffee, Flame, Handshake, ListPlus, Pencil, Play, Plus, Trash2 } from 'lucide-react';
+import { BedDouble, BookOpen, Briefcase, Check, Coffee, Flame, Handshake, ArrowLeft, ArrowRight, ListPlus, Play, Plus, Trash2 } from 'lucide-react';
 import { DictateButton, joinText } from '@/components/DictateButton';
 import { Empty } from '@/components/ui';
-import { k, nSessions, nTasks, tr } from '@/lib/i18n';
+import { k, lang, nSessions, nTasks, tr } from '@/lib/i18n';
 import { parseTasksFromText } from '@/lib/taskTextParser';
 import { BigRing, Controls } from '@/pages/TimerPage';
 import { useAppStore } from '@/store/useAppStore';
@@ -22,7 +22,7 @@ const TYPES: Array<{ id: DayType; label: string; hint: string; Icon: typeof Coff
 ];
 
 function ChooseDay() {
-  const choose = useDailyStore((s) => s.choose);
+  const { choose, saved, forget } = useDailyStore();
   const [custom, setCustom] = useState('');
   return (
     <div className="ft-page flex min-h-0 flex-1 flex-col items-center justify-center gap-8 p-6">
@@ -41,6 +41,21 @@ function ChooseDay() {
           </button>
         ))}
       </div>
+      {saved.length > 0 && (
+        <div className="flex w-full max-w-3xl flex-wrap justify-center gap-2">
+          <span className="text-muted w-full text-center text-[13px]">{tr('أيامك المحفوظة')}</span>
+          {saved.map((name) => (
+            <span key={name} className="ft-glass flex items-center gap-1 ps-3">
+              <button type="button" className="py-2 text-[14.5px] font-medium" dir="auto" onClick={() => choose('custom', name)}>
+                {name}
+              </button>
+              <button type="button" className="text-faint hover:text-danger p-2" aria-label={tr('احذف «{0}»', name)} onClick={() => forget(name)}>
+                <Trash2 size={13} />
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
       <form className="flex w-full max-w-md gap-2" onSubmit={(e) => (e.preventDefault(), custom.trim() && choose('custom', custom))}>
         <input className="ft-input h-11! flex-1" dir="auto" value={custom} placeholder={tr('أو سمّيه بنفسك: يوم سفر، يوم دراسة…')} aria-label={tr('يوم مخصص')} onChange={(e) => setCustom(e.target.value)} />
         <button type="submit" className="ft-btn h-11!" disabled={!custom.trim()}>
@@ -53,18 +68,24 @@ function ChooseDay() {
 }
 
 export function DailyPage() {
-  const { type, custom, setAt, choose } = useDailyStore();
-  const project = useProjectStore(selectActiveProject);
+  const { type, custom, setAt, choose, ideas: myIdeas, setIdeas } = useDailyStore();
+  const active = useProjectStore(selectActiveProject);
+  const lifeList = useProjectStore((s) => s.projects.find((p) => p.kind === 'life'));
+  // اليومي يعرض قائمة «يومي» دائماً، لا مهام مشروع المونتاج المفتوح
+  const project = active?.kind === 'life' ? active : lifeList;
   const tasks = useTaskStore((s) => s.tasks);
   const activeId = useTaskStore((s) => s.activeTaskId);
   const { addTasks, toggleDone, removeTask, restoreTasks, setActiveTask } = useTaskStore.getState();
   const notify = useAppStore((s) => s.notify);
   const go = useAppStore((s) => s.go);
   const [text, setText] = useState('');
+  const [idea, setIdea] = useState('');
 
   if (!type || dayExpired(setAt)) return <ChooseDay />;
+  const Back = lang === 'ar' ? ArrowRight : ArrowLeft;
 
   const day = TYPES.find((t) => t.id === type);
+  const ideaKey = type === 'custom' ? `custom:${custom}` : type;
   const mine = sortTasks(tasks.filter((t) => t.projectId === project?.id));
   const open = mine.filter((t) => t.status !== 'done');
 
@@ -90,10 +111,10 @@ export function DailyPage() {
     <div className="ft-page grid min-h-0 flex-1 grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] gap-4 p-4">
       <section className="ft-glass flex min-h-0 flex-col gap-4 p-5" aria-label={tr('مهام اليوم')}>
         <div className="flex items-center gap-2">
-          <h1 className="text-[22px] font-semibold">{day ? tr(day.label) : custom}</h1>
-          <button type="button" className="ft-btn ft-btn-ghost ft-icon-btn text-muted" title={tr('غيّر نوع اليوم')} aria-label={tr('غيّر نوع اليوم')} onClick={() => choose(null)}>
-            <Pencil size={14} />
+          <button type="button" className="ft-btn ft-btn-ghost ft-icon-btn text-muted" title={tr('رجوع: غيّر نوع اليوم')} aria-label={tr('رجوع: غيّر نوع اليوم')} onClick={() => choose(null)}>
+            <Back size={17} />
           </button>
+          <h1 className="text-[22px] font-semibold">{day ? tr(day.label) : custom}</h1>
           <span className="text-muted ms-auto text-[13px]">{mine.length > 0 && tr('{0} من {1} خلصت', mine.length - open.length, mine.length)}</span>
         </div>
 
@@ -114,12 +135,24 @@ export function DailyPage() {
             }}
           />
           <div className="flex flex-wrap items-center gap-1.5">
-            {day?.ideas.map((i) => (
-              <button key={i} type="button" className="ft-chip hover:text-fg hover:bg-hover" onClick={() => add(tr(i))}>
-                <Plus size={12} />
-                {tr(i)}
-              </button>
+            {(myIdeas[ideaKey] ?? day?.ideas.map((i) => tr(i)) ?? []).map((i) => (
+              <span key={i} className="ft-chip group hover:bg-hover gap-1">
+                <button type="button" className="hover:text-fg inline-flex items-center gap-1" onClick={() => add(i)}>
+                  <Plus size={12} />
+                  {i}
+                </button>
+                <button type="button" className="text-faint hover:text-danger hidden group-hover:inline" aria-label={tr('احذف الاقتراح')} onClick={() => setIdeas(ideaKey, (myIdeas[ideaKey] ?? day?.ideas.map((x) => tr(x)) ?? []).filter((x) => x !== i))}>
+                  ×
+                </button>
+              </span>
             ))}
+            <form className="inline-flex" onSubmit={(e) => {
+              e.preventDefault();
+              if (idea.trim()) setIdeas(ideaKey, [...(myIdeas[ideaKey] ?? day?.ideas.map((x) => tr(x)) ?? []), idea]);
+              setIdea('');
+            }}>
+              <input className="ft-input h-7! w-36! text-[12px]!" dir="auto" maxLength={60} value={idea} placeholder={tr('اقتراح دائم جديد…')} aria-label={tr('أضف اقتراحاً دائماً لهذا النوع من الأيام')} onChange={(e) => setIdea(e.target.value)} />
+            </form>
             <span className="flex-1" />
             <DictateButton label={tr('بالصوت')} onText={(t) => setText((old) => joinText(old, t, '\n'))} />
             <button type="button" className="ft-btn ft-btn-primary" disabled={!text.trim()} onClick={() => (add(text), setText(''))}>

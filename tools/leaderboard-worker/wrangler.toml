@@ -1,0 +1,11 @@
+name = "frametimer-leaderboard"
+main = "worker.js"
+compatibility_date = "2026-01-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "frametimer"
+# يتعبأ بعد: npx wrangler d1 create frametimer
+database_id = "YOUR-D1-DATABASE-ID"
+
+# كلمة سر لوحة التحكم: npx wrangler secret put ADMIN_KEY

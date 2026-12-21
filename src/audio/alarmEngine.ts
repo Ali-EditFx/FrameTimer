@@ -31,6 +31,14 @@ export const ALARM_TONES: AlarmToneMeta[] = [
   { id: 'deep_focus', label: tr('نغمة تركيز عميقة'), description: tr('تصاعد هادئ دافئ'), premium: false },
   { id: 'cinema_bell', label: tr('جرس السينما العميق'), description: tr('جرس عميق بصدى طويل'), premium: true },
   { id: 'studio_click', label: tr('نقرة استوديو ميكانيكية'), description: tr('تكات ميترونوم ثم كلاكيت'), premium: true },
+  { id: 'marimba', label: tr('ماريمبا'), description: tr('نغمات خشبية مرحة صاعدة'), premium: true },
+  { id: 'kalimba', label: tr('كاليمبا'), description: tr('رنين معدني رقيق كصندوق موسيقى'), premium: true },
+  { id: 'singing_bowl', label: tr('وعاء التأمل'), description: tr('رنين طويل هادئ يتلاشى ببطء'), premium: true },
+  { id: 'harp_rise', label: tr('قيثارة صاعدة'), description: tr('أربع نغمات ناعمة تصعد'), premium: true },
+  { id: 'soft_chime', label: tr('أجراس الريح'), description: tr('أجراس صغيرة متفرقة'), premium: true },
+  { id: 'gong', label: tr('غونغ عميق'), description: tr('ضربة عميقة واحدة بصدى'), premium: true },
+  { id: 'piano_chord', label: tr('وتر بيانو'), description: tr('وتر هادئ ثم نغمة أعلى'), premium: true },
+  { id: 'retro_coin', label: tr('عملة ألعاب قديمة'), description: tr('صوت جمع عملة كالألعاب القديمة'), premium: true },
 ];
 
 export const ALARM_TONE_BY_ID = Object.fromEntries(ALARM_TONES.map((t) => [t.id, t])) as Record<AlarmToneId, AlarmToneMeta>;
@@ -281,6 +289,101 @@ const TONES: Record<AlarmToneId, (v: Voice, t: number) => number> = {
     noiseBurst(v, clap + 0.012, 2600, 1, 0.6, 0.06);
     partial(v, clap, 130, 0.45, 0.14, { attack: 0.002, glideTo: 90, glideTime: 0.1 });
     return 1.8;
+  },
+
+  /** ماريمبا: C5 E5 G5 C6 بجزئيات خشبية قصيرة */
+  marimba(v, t) {
+    [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+      const s = t + i * 0.17;
+      partial(v, s, f, 0.36, 0.45, { attack: 0.002 });
+      partial(v, s, f * 4, 0.08, 0.12, { attack: 0.002 });
+      partial(v, s, f * 10, 0.03, 0.04, { attack: 0.001 });
+    });
+    return 1.5;
+  },
+
+  /** كاليمبا: نغمات معدنية رقيقة بجزئيات غير متناغمة */
+  kalimba(v, t) {
+    [659.25, 880, 783.99, 1046.5, 987.77].forEach((f, i) => {
+      const s = t + i * 0.22;
+      partial(v, s, f, 0.3, 0.9, { attack: 0.002 });
+      partial(v, s, f * 5.4, 0.05, 0.2, { attack: 0.001 });
+    });
+    return 2.2;
+  },
+
+  /** وعاء التأمل: جزئيات متقاربة تنبض ببطء */
+  singing_bowl(v, t) {
+    const f = 196;
+    partial(v, t, f, 0.3, 6, { attack: 0.02 });
+    partial(v, t, f, 0.16, 6, { attack: 0.02, detuneCents: 4 });
+    partial(v, t, f * 2.71, 0.12, 4.5, { attack: 0.02 });
+    partial(v, t, f * 5.15, 0.05, 2.5, { attack: 0.02 });
+    noiseBurst(v, t, 900, 1, 0.12, 0.05);
+    return 6;
+  },
+
+  /** قيثارة: A4 C#5 E5 A5 بنبرة مثلثية ناعمة */
+  harp_rise(v, t) {
+    [440, 554.37, 659.25, 880].forEach((f, i) => {
+      const s = t + i * 0.2;
+      partial(v, s, f, 0.3, 1.6, { attack: 0.004, type: 'triangle' });
+      partial(v, s, f * 2, 0.06, 0.7, { attack: 0.004 });
+    });
+    return 2.6;
+  },
+
+  /** أجراس الريح: نغمات عالية من سلّم خماسي بتوقيت ثابت */
+  soft_chime(v, t) {
+    const notes = [1318.5, 1568, 1760, 2093, 2349.3, 1975.5, 1568];
+    const gaps = [0, 0.18, 0.31, 0.52, 0.7, 0.95, 1.12];
+    notes.forEach((f, i) => bellStrike(v, t + gaps[i], f, [[1, 0.2, 1.4], [2.76, 0.06, 0.5]], 0.8));
+    return 2.6;
+  },
+
+  /** غونغ: ضربة منخفضة بجزئيات كثيرة وصدى طويل */
+  gong(v, t) {
+    bellStrike(v, t, 98, [[1, 0.36, 5], [1.48, 0.2, 4], [2.1, 0.16, 3.2], [2.9, 0.1, 2.4], [3.6, 0.07, 1.8], [4.9, 0.04, 1.2]], 1);
+    partial(v, t, 55, 0.28, 2.5, { attack: 0.01, glideTo: 49, glideTime: 2 });
+    return 5;
+  },
+
+  /** وتر بيانو: C4 E4 G4 ثم C5 */
+  piano_chord(v, t) {
+    const key = (s: number, f: number, a: number) => {
+      partial(v, s, f, a, 2.2, { attack: 0.003 });
+      partial(v, s, f * 2, a * 0.35, 1.2, { attack: 0.003 });
+      partial(v, s, f * 3, a * 0.12, 0.6, { attack: 0.003 });
+    };
+    [261.63, 329.63, 392].forEach((f) => key(t, f, 0.2));
+    key(t + 0.6, 523.25, 0.3);
+    return 3;
+  },
+
+  /** عملة ألعاب: نغمتان مربعتان سريعتان B5 ثم E6، مرتين */
+  retro_coin(v, t) {
+    const { ctx } = v;
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 4000;
+    lp.connect(v.out);
+    for (let r = 0; r < 2; r++) {
+      [[987.77, 0, 0.08], [1318.5, 0.08, 0.35]].forEach(([f, d, len]) => {
+        const s = t + r * 0.7 + d;
+        const osc = ctx.createOscillator();
+        osc.type = 'square';
+        osc.frequency.value = f;
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.2, s);
+        g.gain.setTargetAtTime(0, s + 0.02, len / 3);
+        osc.connect(g);
+        g.connect(lp);
+        osc.start(s);
+        osc.stop(s + len + 0.05);
+        v.sources.push(osc);
+      });
+    }
+    return 1.5;
   },
 };
 

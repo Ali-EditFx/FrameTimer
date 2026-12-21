@@ -93,7 +93,8 @@ export function appContext(): string {
     p.weight && `${p.weight} kg`,
     p.height && `${p.height} cm`,
     kcal && `needs about ${kcal} kcal/day (estimate)`,
-    `usual day ${p.wake}–${p.sleep}`,
+    p.sleepIrregular ? 'irregular sleep schedule' : `usual day ${p.wake}–${p.sleep}`,
+    p.weightGoal && p.weightGoal !== 'keep' && `weight goal: ${p.weightGoal}`,
     p.goal && `wants: ${p.goal}`,
   ].filter(Boolean);
 
@@ -118,13 +119,15 @@ export function appContext(): string {
 
 /** وين كل شي — حتى يدل المستخدم بدل ما يخمّن */
 export const APP_GUIDE = `WHERE THINGS ARE (use open_page to take the user there):
-timer = focus timer; tasks = projects and tasks; daily = daily life list; plan = today's schedule; me = profile, water, food, habits; faith = prayer times, adhan, Quran, adhkar, tasbih; calm = calming, duas, journal, people; rewards = rewards, games, achievements, points shop; album = before/after photos; paper = photo of handwriting to text; transfer = phone link and files; reports = stats; settings = sections general, look, assistant, timer, breaks, alarm, lock, reminders, server, shortcuts, data, about.
+timer = focus timer; tasks = projects and tasks; daily = daily life list; plan = today's schedule; me = profile, water, food, habits; faith = prayer times, adhan, Quran, adhkar, tasbih; calm = calming, duas, journal, people; rewards = rewards, games, achievements, points shop; album = before/after photos; paper = photo of handwriting to editable goals; notebook = private diary (the assistant cannot read it); leaderboard = optional world ranking; transfer = phone link and files; reports = stats; settings = sections general, look, assistant, timer, breaks, alarm, lock, reminders, server, shortcuts, data, about.
 FOCUS LOCK: the shield button at the top bar turns it on or off. While a locked session is running it opens only with the emergency exit in that same menu (costs points, but the user can take them back in rewards → points log), or "I need something urgent" for a few minutes.
+TASK COLORS & ORDER: task_style sets a task's timeline color or moves it to the top.
+DAILY PLAN: when the user describes their day, use set_day_type, add_tasks with project "daily", then plan_day.
 UNDO: every action can be undone: Ctrl+Z, the undo button, or the undo_last tool.`;
 
 /* ---------------------------------------------------------------- تعريف الأدوات */
 
-const PAGES: Page[] = ['timer', 'tasks', 'daily', 'plan', 'me', 'faith', 'calm', 'rewards', 'album', 'paper', 'transfer', 'reports', 'assistant', 'settings'];
+const PAGES: Page[] = ['timer', 'tasks', 'daily', 'plan', 'me', 'faith', 'calm', 'rewards', 'album', 'paper', 'transfer', 'reports', 'assistant', 'settings', 'leaderboard', 'notebook'];
 const SECTIONS: SettingsSection[] = ['general', 'look', 'assistant', 'timer', 'breaks', 'alarm', 'lock', 'reminders', 'server', 'shortcuts', 'data', 'about'];
 const KINDS: BlockKind[] = ['work', 'study', 'break', 'food', 'prayer', 'sport', 'out', 'fun', 'sleep'];
 const S = { type: 'string' };
@@ -136,6 +139,7 @@ export const TOOLS = [
   tool('add_tasks', 'Add one or more things the user has to do. project = name of an existing or new project; omit for the active one. Use project "daily" for life errands that are not video editing. sessions = focus sessions needed (default 1).', { project: S, tasks: { type: 'array', items: { type: 'object', properties: { title: S, sessions: I }, required: ['title'] } } }, ['tasks']),
   tool('open_project', 'Create a project or switch to an existing one by name.', { name: S, kind: en('edit', 'life') }, ['name']),
   tool('task_action', 'Change an existing task by its title: finish it, reopen it, delete it, or start working on it now.', { title: S, action: en('done', 'reopen', 'delete', 'start') }, ['title', 'action']),
+  tool('task_style', 'Change how a task looks or where it is: color in the day timeline (a color name like red, blue, green, yellow, orange, purple, pink, teal, or #rrggbb), and/or move it to the top of its list (most important first).', { title: S, color: S, top: { type: 'boolean' } }, ['title']),
   tool('set_deadline', 'Set the deadline of an editing project (YYYY-MM-DD).', { date: S, project: S }, ['date']),
   tool('plan_day', 'Build the schedule for today from now on. Items in the best order with minutes. at = HH:MM only if the user said a fixed time. Breaks are added automatically.', { items: { type: 'array', items: { type: 'object', properties: { title: S, minutes: I, kind: en(...KINDS), at: S }, required: ['title', 'minutes', 'kind'] } } }, ['items']),
   tool('going_out', 'The user is leaving or starting something now that is not work. Puts it in the plan now, pauses the timer, and moves everything after it.', { title: S, minutes: I, kind: en(...KINDS) }, ['title', 'minutes', 'kind']),
@@ -274,6 +278,30 @@ export async function runTool(name: string, args: Json): Promise<ToolOutcome> {
       if (t.projectId !== active) ps.setActiveProject(t.projectId);
       store.setActiveTask(t.id);
       return runTool('timer', { action: 'start' }).then((r) => ({ result: `${r.result}, working on "${t.title}"`, action: tr('بديت على «{0}»', t.title) }));
+    }
+
+    case 'task_style': {
+      const all = useTaskStore.getState().tasks.filter((t) => t.status !== 'done');
+      const t = closest<EditorTask>(all, str('title'), (x) => x.title);
+      if (!t) return { result: `error: no such task. Open tasks: ${all.slice(0, 10).map((x) => x.title).join(', ') || 'none'}` };
+      const store = useTaskStore.getState();
+      const NAMED: Record<string, string> = { red: '#e5484d', 'أحمر': '#e5484d', blue: '#3e8ed0', 'أزرق': '#3e8ed0', green: '#30a46c', 'أخضر': '#30a46c', yellow: '#f3d46b', 'أصفر': '#f3d46b', orange: '#f5a524', 'برتقالي': '#f5a524', purple: '#8e4ec6', 'بنفسجي': '#8e4ec6', pink: '#d98aa5', 'وردي': '#d98aa5', teal: '#4fb6b0', 'فيروزي': '#4fb6b0', gray: '#9a9a9a', 'رمادي': '#9a9a9a' };
+      const raw = str('color').toLowerCase();
+      const color = /^#[0-9a-f]{6}$/i.test(raw) ? raw : NAMED[raw];
+      const beforeColor = t.color;
+      const beforeOrder = [...store.tasks];
+      const done: string[] = [];
+      if (raw && !color) return { result: `error: unknown color "${raw}"` };
+      if (color) (store.updateTask(t.id, { color }), done.push(`color ${color}`));
+      if (args.top === true) {
+        const first = store.tasks.filter((x) => x.projectId === t.projectId && x.status !== 'done').sort((a, b) => a.order - b.order)[0];
+        if (first && first.id !== t.id) store.moveTask(t.id, first.id);
+        done.push('moved to top');
+      }
+      if (!done.length) return { result: 'error: give color or top' };
+      const text = tr('عدّلت «{0}»', t.title);
+      notify(text, 'ok', () => useTaskStore.setState({ tasks: beforeOrder.map((x) => (x.id === t.id ? { ...x, color: beforeColor } : x)) }));
+      return did(`${t.title}: ${done.join(', ')}`, text);
     }
 
     case 'set_deadline': {
@@ -512,4 +540,4 @@ export function remainingText(): string {
 }
 
 export const replyLanguage = (): string =>
-  lang === 'ar' ? 'Arabic: warm simple Iraqi-friendly Arabic that any Arab understands. Never switch to English or formal long sentences' : 'the language the user writes in (default English)';
+  lang === 'ar' ? 'Arabic: warm, simple Modern Standard Arabic (فصحى بسيطة) that any Arab understands; understand any dialect the user writes in, but always answer in simple فصحى. Short sentences. Never switch to English' : 'the language the user writes in (default English)';

@@ -6,6 +6,7 @@ import { useMemo, useState } from 'react';
 import { ArrowDown, ArrowUp, Check, ChevronDown, Copy, FolderPlus, LayoutTemplate, Mic, Pencil, Play, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import { Card, Empty, Modal, PageHeader, Stepper } from '@/components/ui';
 import { StageBadge, StageSelect } from '@/components/StageBadge';
+import { taskColor } from '@/components/DayTimeline';
 import { DictateButton, joinText } from '@/components/DictateButton';
 import { ProjectDropzone } from '@/components/ProjectDropzone';
 import { DeadlineLine, DeadlinePicker } from '@/components/Deadline';
@@ -203,6 +204,10 @@ function TaskRow({ task, end, prev, next, space }: { task: EditorTask; end?: num
           </button>
         )}
         <div className="flex items-center gap-2.5 text-[12px]">
+          <label className="relative grid h-4 w-4 cursor-pointer place-items-center" title={tr('لون المهمة في التايملاين')}>
+            <span className="h-3 w-3 rounded-full ring-1 ring-black/20" style={{ background: task.color ?? taskColor(task.id) }} />
+            <input type="color" className="absolute inset-0 cursor-pointer opacity-0" value={task.color ?? taskColor(task.id)} aria-label={tr('لون المهمة في التايملاين')} onChange={(e) => updateTask(task.id, { color: e.target.value })} />
+          </label>
           {space === 'edit' && <StageBadge stage={task.stage} compact />}
           <SessionDots done={task.doneSessions ?? 0} total={total} />
           {end && !done && <span className="text-muted">{tr('تخلص {0}', clockTime(end))}</span>}

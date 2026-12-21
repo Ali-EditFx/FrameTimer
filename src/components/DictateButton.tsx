@@ -8,15 +8,17 @@ import { CompanionOfflineError, transcribeText } from '@/services/companionClien
 import { useAppStore } from '@/store/useAppStore';
 
 export function DictateButton({ onText, label, className = '' }: { onText(text: string): void; label?: string; className?: string }) {
-  const recorder = useVoiceRecorder();
   const notify = useAppStore((s) => s.notify);
   const [busy, setBusy] = useState(false);
+  const recorder = useVoiceRecorder({ onAutoStop: (blob) => void write(blob) });
   const recording = recorder.status === 'recording';
 
   const toggle = async () => {
     if (!recording) return recorder.start();
     const blob = await recorder.stop();
-    if (!blob) return;
+    if (blob) await write(blob);
+  };
+  const write = async (blob: Blob) => {
     setBusy(true);
     try {
       const text = await transcribeText(blob);

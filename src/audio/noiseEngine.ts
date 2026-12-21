@@ -44,6 +44,10 @@ export const AMBIENT_SOUNDS: AmbientSoundMeta[] = [
   { id: 'pink', label: tr('ضوضاء وردية'), description: tr('متوازنة وناعمة على الأذن'), group: 'noise', premium: false },
   { id: 'tape_hiss', label: tr('شريط كاسيت دافئ'), description: 'Lo-Fi Tape Hiss', group: 'noise', premium: true },
   { id: 'room_tone', label: tr('همس مكيف استوديو'), description: 'Studio Room Tone', group: 'noise', premium: true },
+  { id: 'fan', label: tr('مروحة مكتب'), description: tr('هواء مروحة ثابت مع دوران خفيف'), group: 'noise', premium: true },
+  { id: 'airplane', label: tr('مقصورة طائرة'), description: tr('هدير طائرة بعيد ومنخفض'), group: 'noise', premium: true },
+  { id: 'waterfall', label: tr('شلال'), description: tr('ماء يتدفق بقوة من بعيد'), group: 'noise', premium: true },
+  { id: 'underwater', label: tr('تحت الماء'), description: tr('هدوء عميق مكتوم يتموج ببطء'), group: 'noise', premium: true },
 ];
 
 export const AMBIENT_BY_ID = Object.fromEntries(AMBIENT_SOUNDS.map((s) => [s.id, s])) as Record<
@@ -150,6 +154,11 @@ const SYNTH_TRIM: Partial<Record<AmbientSoundId, number>> = {
   pink: 0.191,
   tape_hiss: 0.21, // ‎-22 LUFS: همس خفيف بطبيعته
   room_tone: 0.115,
+  // مقيسة بنفس طريقة البنية والوردية (فرق أقل من 0.5 dB عنهما)
+  fan: 0.183,
+  airplane: 0.14,
+  waterfall: 0.217,
+  underwater: 0.17,
 };
 
 function loopSource(c: AudioContext, buffer: AudioBuffer, g: ChannelGraph): AudioBufferSourceNode {
@@ -247,6 +256,42 @@ const SYNTH_BUILDERS: Partial<Record<AmbientSoundId, Builder>> = {
     // هواء المكيف: همس متوسط خافت
     chain(g, loopSource(c, getNoiseBuffer(c, 'pink'), g), filter(c, 'bandpass', 1800, 0.7), gainNode(c, 0.14), out);
     lfo(c, 0.05, [[bodyGain.gain, 0.06]], g);
+    return g;
+  },
+
+  fan(c, out) {
+    const g: ChannelGraph = { sources: [], nodes: [] };
+    const air = gainNode(c, 1);
+    chain(g, loopSource(c, getNoiseBuffer(c, 'pink'), g), filter(c, 'highpass', 120), filter(c, 'lowpass', 2600, 0.6), air, out);
+    // دوران الشفرات: تذبذب سريع خفيف
+    lfo(c, 7.5, [[air.gain, 0.05]], g);
+    chain(g, loopSource(c, getNoiseBuffer(c, 'brown'), g), filter(c, 'peaking', 95, 2, 6), filter(c, 'lowpass', 300), gainNode(c, 0.5), out);
+    return g;
+  },
+
+  airplane(c, out) {
+    const g: ChannelGraph = { sources: [], nodes: [] };
+    chain(g, loopSource(c, getNoiseBuffer(c, 'brown', 10), g), filter(c, 'highpass', 30), filter(c, 'peaking', 140, 0.8, 4), filter(c, 'lowpass', 900, 0.5), out);
+    chain(g, loopSource(c, getNoiseBuffer(c, 'pink'), g), filter(c, 'bandpass', 3000, 0.6), gainNode(c, 0.12), out);
+    return g;
+  },
+
+  waterfall(c, out) {
+    const g: ChannelGraph = { sources: [], nodes: [] };
+    const body = gainNode(c, 1);
+    chain(g, loopSource(c, getNoiseBuffer(c, 'white'), g), filter(c, 'highpass', 250), filter(c, 'lowpass', 5200, 0.5), filter(c, 'highshelf', 3000, 0.707, -6), body, out);
+    chain(g, loopSource(c, getNoiseBuffer(c, 'brown'), g), filter(c, 'lowpass', 400), gainNode(c, 0.6), out);
+    lfo(c, 0.31, [[body.gain, 0.08]], g);
+    lfo(c, 0.07, [[body.gain, 0.05]], g);
+    return g;
+  },
+
+  underwater(c, out) {
+    const g: ChannelGraph = { sources: [], nodes: [] };
+    const lp = filter(c, 'lowpass', 420, 1.2);
+    const swell = gainNode(c, 1);
+    chain(g, loopSource(c, getNoiseBuffer(c, 'brown', 10), g), filter(c, 'highpass', 25), lp, swell, out);
+    lfo(c, 0.09, [[lp.frequency, 160], [swell.gain, 0.15]], g);
     return g;
   },
 };

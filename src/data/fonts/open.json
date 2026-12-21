@@ -1,0 +1,104 @@
+[
+ {
+  "id": "alexandria",
+  "name": "Alexandria",
+  "file": "alexandria.ttf",
+  "license": "SIL OFL 1.1"
+ },
+ {
+  "id": "bitcount-grid-double",
+  "name": "Bitcount Grid",
+  "file": "bitcount-grid-double.ttf",
+  "license": "SIL OFL 1.1"
+ },
+ {
+  "id": "climate-crisis",
+  "name": "Climate Crisis",
+  "file": "climate-crisis.ttf",
+  "license": "SIL OFL 1.1"
+ },
+ {
+  "id": "google-sans",
+  "name": "Google Sans",
+  "file": "google-sans.ttf",
+  "license": "SIL OFL 1.1"
+ },
+ {
+  "id": "arad-dots3-extrablack",
+  "name": "أراد نقاط",
+  "file": "arad-dots3-extrablack.ttf",
+  "license": "SIL OFL 1.1"
+ },
+ {
+  "id": "rooyin-free-regular",
+  "name": "رؤيين",
+  "file": "rooyin-free-regular.ttf",
+  "license": "SIL OFL 1.1"
+ },
+ {
+  "id": "rooyin-free-bold",
+  "name": "رؤيين عريض",
+  "file": "rooyin-free-bold.ttf",
+  "license": "SIL OFL 1.1"
+ },
+ {
+  "id": "zain-black",
+  "name": "زين",
+  "file": "zain-black.ttf",
+  "license": "SIL OFL 1.1"
+ },
+ {
+  "id": "aa-galaxy-bold",
+  "name": "جالكسي",
+  "file": "aa-galaxy-bold.ttf",
+  "license": "Free (personal & commercial) — arfonts.net"
+ },
+ {
+  "id": "amira-typo",
+  "name": "أميرة",
+  "file": "amira-typo.ttf",
+  "license": "Free (personal & commercial) — arfonts.net"
+ },
+ {
+  "id": "cooper-arabic",
+  "name": "كوبر عربي",
+  "file": "cooper-arabic.ttf",
+  "license": "Free (personal & commercial) — arfonts.net"
+ },
+ {
+  "id": "lantx-bold",
+  "name": "لانتكس",
+  "file": "lantx-bold.otf",
+  "license": "Free (personal & commercial) — arfonts.net"
+ },
+ {
+  "id": "solar-6-heavy",
+  "name": "سولار",
+  "file": "solar-6-heavy.ttf",
+  "license": "Free (personal & commercial) — arfonts.net"
+ },
+ {
+  "id": "trox",
+  "name": "تروكس",
+  "file": "trox.ttf",
+  "license": "Free (personal & commercial) — arfonts.net"
+ },
+ {
+  "id": "all-exp01-maadan",
+  "name": "معدن",
+  "file": "all-exp01-maadan.otf",
+  "license": "Free, no modification — arfonts.net"
+ },
+ {
+  "id": "kadi-black",
+  "name": "كادي",
+  "file": "kadi-black.ttf",
+  "license": "Free, no modification — arfonts.net"
+ },
+ {
+  "id": "molhim-bold",
+  "name": "ملهم",
+  "file": "molhim-bold.ttf",
+  "license": "Free, no modification — arfonts.net"
+ }
+]

@@ -686,3 +686,14 @@ textarea,
 [dir='rtl'] [dir='auto']:placeholder-shown {
   direction: rtl;
 }
+
+/* قوائم الاختيار: خلفية النافذة المنسدلة بلون البرنامج بدل الرمادي الافتراضي */
+select option,
+select optgroup {
+  background-color: var(--ft-bg-elevated);
+  color: var(--ft-text);
+}
+select option:checked {
+  background-color: var(--ft-accent);
+  color: var(--ft-accent-fg);
+}

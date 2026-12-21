@@ -1,4 +1,4 @@
-import { ArrowRight, Moon, PictureInPicture2, Settings, Sun } from 'lucide-react';
+import { ArrowRight, Coins, Moon, PictureInPicture2, Settings, Sun } from 'lucide-react';
 import { AppLogo } from '@/components/brand/AppLogo';
 import { ActiveEditorBadge } from '@/components/ActiveEditorBadge';
 import { FocusLockMenu } from '@/components/FocusLockMenu';
@@ -25,6 +25,7 @@ export function TitleBar() {
   const logoId = useGamificationStore((s) => s.equipped.logo);
   const equip = useGamificationStore((s) => s.equip);
   const locked = useFocusLockStore(selectLocked);
+  const points = useGamificationStore((s) => s.points);
   const light = skin === 'paper' || skin === 'sand';
 
   const toggleTheme = () => {
@@ -59,6 +60,11 @@ export function TitleBar() {
       <span className="flex-1" />
 
       <div className="flex shrink-0 items-center gap-0.5">
+        {/* رصيد النقاط ظاهر دائماً، والضغط يفتح الجوائز */}
+        <button type="button" className="ft-no-drag ft-chip text-accent! me-1 h-7 gap-1.5 font-semibold" title={tr('نقاطك، اضغط لفتح الجوائز')} onClick={() => go('rewards')}>
+          <Coins size={14} />
+          <span className="ft-mono">{points}</span>
+        </button>
         <ActiveEditorBadge />
         <FocusLockMenu />
         <IconButton label={tr('النافذة المصغرة')} onClick={toggleOverlay}>

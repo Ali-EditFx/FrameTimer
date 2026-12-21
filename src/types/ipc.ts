@@ -76,6 +76,7 @@ export const IPC = {
 
   // الألعاب
   gamesScan: 'games:scan-steam',
+  gamesScanFolder: 'games:scan-folder',
   gamesLaunch: 'games:launch',
   gamesPickExe: 'games:pick-exe',
   gamesPickCover: 'games:pick-cover',
@@ -113,6 +114,8 @@ export const IPC = {
   aiStop: 'ai:stop',
   aiSetFolders: 'ai:set-folders',
   aiListModels: 'ai:list-models',
+  aiPickModel: 'ai:pick-model',
+  ocrImage: 'ocr:image',
   aiSetModel: 'ai:set-model',
   aiPickFolder: 'ai:pick-folder',
   aiListFolder: 'ai:list-folder',

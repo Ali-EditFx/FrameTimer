@@ -1,5 +1,6 @@
 /** IPC للميزات الجديدة: الألعاب والجوائز، الورقة، الإرسال إلى التلفون، اللغة، إشعار ويندوز. */
 import { app, BrowserWindow, clipboard, desktopCapturer, dialog, ipcMain, Notification, screen, shell, type IpcMainInvokeEvent } from 'electron';
+import { spawn } from 'node:child_process';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { IPC } from '../src/types/ipc';
@@ -8,8 +9,8 @@ import { resetPhonePairing, shareToPhone } from './companionLauncher';
 import { saveMainLang, tr } from './lang';
 import { isPaperReaderAvailable, readPaper, type PaperExample } from './paperReader';
 import { registerExtrasIpc } from './extras';
-import { scanSteamGames } from './steam';
-import { aiStatus, cancelDownload, downloadModel, removeModel, listFolder, listModels, readFileForAi, setAllowedFolders, setModel, startAi, stopAi } from './ai';
+import { scanGameFolder, scanSteamGames } from './steam';
+import { addCustomModel, aiStatus, cancelDownload, downloadModel, removeModel, listFolder, listModels, readFileForAi, setAllowedFolders, setModel, startAi, stopAi } from './ai';
 
 const SAFE_ID = /^[\w-]{1,80}$/;
 const IMAGE_MIME: Record<string, string> = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp' };
@@ -77,6 +78,13 @@ export function registerFeaturesIpc(getMainWindow: () => BrowserWindow | null): 
 
   // ---------- الألعاب ----------
   handle(IPC.gamesScan, async () => ({ ok: true, data: await scanSteamGames() }));
+  handle(IPC.gamesScanFolder, async () => {
+    const win = getMainWindow();
+    const opts = { title: tr('اختر مجلد ألعابك'), properties: ['openDirectory' as const] };
+    const res = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts);
+    if (res.canceled || !res.filePaths[0]) return null;
+    return { ok: true, data: await scanGameFolder(res.filePaths[0]) };
+  });
   handle(IPC.gamesLaunch, async (target: unknown): Promise<IpcResult> => {
     const t = String(target);
     if (/^steam:\/\/rungameid\/\d+$/.test(t)) {
@@ -168,8 +176,17 @@ export function registerFeaturesIpc(getMainWindow: () => BrowserWindow | null): 
   });
 
   // ---------- الورقة ----------
-  handle(IPC.paperAvailable, () => isPaperReaderAvailable());
-  handle(IPC.paperRead, async (jpeg: unknown, glossary: unknown) => readPaper(jpeg, glossary, await loadExamples()));
+  // بدون Claude على الجهاز: نقرأ الورقة بـ OCR ويندوز ونحوّل كل سطر لهدف تعدّله وتؤشر عليه
+  handle(IPC.paperAvailable, () => true);
+  handle(IPC.paperRead, async (jpeg: unknown, glossary: unknown) => {
+    if (isPaperReaderAvailable()) return readPaper(jpeg, glossary, await loadExamples());
+    if (typeof jpeg !== 'string' || jpeg.length > 30_000_000) return { ok: false, error: tr('تعذّرت قراءة النص من الصورة') };
+    try {
+      return { ok: true, data: linesToPaper(await ocrBase64(jpeg)) };
+    } catch {
+      return { ok: false, error: tr('تعذّرت قراءة النص من الصورة') };
+    }
+  });
   handle(IPC.paperSaveImage, async (id: unknown, jpeg: unknown) => {
     if (!SAFE_ID.test(String(id)) || typeof jpeg !== 'string') throw new Error('bad_image');
     await fs.mkdir(dataDir('papers'), { recursive: true });
@@ -211,6 +228,24 @@ export function registerFeaturesIpc(getMainWindow: () => BrowserWindow | null): 
   // ---------- الذكاء المحلي ----------
   handle(IPC.aiStatus, () => aiStatus());
   handle(IPC.aiListModels, () => listModels());
+  // صورة ← نص: OCR ويندوز المدمج (بدون إنترنت)
+  handle(IPC.ocrImage, async (base64: unknown): Promise<IpcResult<string>> => {
+    if (typeof base64 !== 'string' || base64.length > 30_000_000) throw new Error('bad_image');
+    try {
+      return { ok: true, data: await ocrBase64(base64) };
+    } catch {
+      return { ok: false, error: tr('تعذّرت قراءة النص من الصورة') };
+    }
+  });
+  handle(IPC.aiPickModel, async (): Promise<string | null> => {
+    const win = getMainWindow();
+    if (!win) return null;
+    const res = await dialog.showOpenDialog(win, { title: tr('اختر ملف موديل'), properties: ['openFile'], filters: [{ name: 'GGUF', extensions: ['gguf'] }] });
+    const file = res.filePaths[0];
+    if (res.canceled || !file) return null;
+    addCustomModel(file);
+    return file;
+  });
   handle(IPC.aiDownload, (id: unknown) => downloadModel(id));
   handle(IPC.aiRemoveModel, (id: unknown) => removeModel(id));
   ipcMain.on(IPC.aiCancelDownload, (e) => {
@@ -235,4 +270,39 @@ export function registerFeaturesIpc(getMainWindow: () => BrowserWindow | null): 
     await shell.openExternal('ms-settings:network-mobilehotspot');
     return { ok: true };
   });
+}
+
+/** OCR ويندوز: يختار لغة القراءة تلقائياً من اللغات المثبتة */
+async function ocrBase64(base64: string): Promise<string> {
+  const script = app.isPackaged ? path.join(process.resourcesPath, 'ocr.ps1') : path.join(app.getAppPath(), 'electron', 'ocr.ps1');
+  const tmp = path.join(app.getPath('temp'), `ft-ocr-${Date.now()}.png`);
+  await fs.writeFile(tmp, Buffer.from(base64, 'base64'));
+  try {
+    return await new Promise<string>((resolve, reject) => {
+      const p = spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', script, tmp, 'auto'], { windowsHide: true });
+      let out = '';
+      p.stdout.on('data', (d: Buffer) => (out += d.toString('utf8')));
+      p.on('error', reject);
+      p.on('close', (code) => (code === 0 ? resolve(out.trim()) : reject(new Error('ocr_failed'))));
+    });
+  } finally {
+    await fs.rm(tmp, { force: true });
+  }
+}
+
+/** نص الورقة ← أهداف: أول سطر قصير عنوان، والباقي مهام؛ علامات ✓ و× تُفهم كمنجز وملغى */
+export function linesToPaper(text: string) {
+  const rows = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const title = rows.length > 1 && rows[0].length <= 40 ? rows.shift()! : '';
+  return {
+    title,
+    date: '',
+    lines: rows.slice(0, 80).map((raw) => {
+      const done = /^[✓✔☑]|\b(done|تم)\b/i.test(raw);
+      const cancelled = /^[×✗✘xX]\s/.test(raw);
+      const text = raw.replace(/^([-–•*·▪◦✓✔☑×✗✘]|\d{1,2}[.)-]|[xX](?=\s))\s*/, '').slice(0, 500);
+      const time = /\b(\d{1,2}:\d{2})\b/.exec(text)?.[1];
+      return { kind: 'task' as const, text: text || raw.slice(0, 500), time, status: done ? ('done' as const) : cancelled ? ('cancelled' as const) : ('todo' as const), unsure: true };
+    }),
+  };
 }
