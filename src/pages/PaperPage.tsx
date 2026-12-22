@@ -4,18 +4,24 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, BookOpen, Check, FileImage, GraduationCap, ListPlus, Plus, Smartphone, Trash2, X } from 'lucide-react';
-import { Card, Empty, imageUrl, PageHeader } from '@/components/ui';
+import { Card, Empty, imageUrl, PageHeader, Pills } from '@/components/ui';
 import { DictateButton } from '@/components/DictateButton';
 import { ft } from '@/lib/bridge';
-import { toJpeg } from '@/lib/toJpeg';
+import { readLocal } from '@/lib/localPaper';
+import { homeSpace, isList, listOf, weekOf } from '@/lib/spaces';
+import { toJpeg, toTiles } from '@/lib/toJpeg';
 import { isRtl, locale, nLines, nTasks, tr } from '@/lib/i18n';
 import { useAppStore } from '@/store/useAppStore';
 import { usePaperStore } from '@/store/usePaperStore';
+import { kindOf, useSpaceStore } from '@/store/useSpaceStore';
 import { selectActiveProject, useProjectStore } from '@/store/useProjectStore';
 import { useTaskStore } from '@/store/useTaskStore';
 import type { PaperDoc, PaperLineKind, PaperLineStatus } from '@/types/app';
 
 const newId = () => `p_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+
+const paperError = (code?: string): string =>
+  code === 'timeout' ? tr('استغرقت القراءة وقتاً طويلاً. جرّب صورة أصغر أو أوضح.') : code === 'login' ? tr('انتهى تسجيل الدخول في Claude Code. سجّل الدخول فيه ثم أعد المحاولة.') : code === 'bad_image' ? tr('ما انفتحت الصورة') : tr('ما قدرت أقرا الصورة');
 
 const STATUS_NEXT: Record<PaperLineStatus, PaperLineStatus> = { todo: 'doing', doing: 'done', done: 'cancelled', cancelled: 'todo' };
 const STATUS_LABEL: Record<PaperLineStatus, string> = { todo: tr('ما بديت'), doing: tr('دا أشتغل'), done: tr('خلصت'), cancelled: tr('ملغية') };
@@ -44,9 +50,7 @@ function StatusButton({ status, onClick }: { status: PaperLineStatus; onClick():
 function DocView({ doc, fresh }: { doc: PaperDoc; fresh: boolean }) {
   const { update, remove, add, open } = usePaperStore.getState();
   const projects = useProjectStore((s) => s.projects);
-  const active = useProjectStore(selectActiveProject);
-  // مهام الورقة تروح لمشروعها، وإلا للمشروع المفتوح
-  const project = projects.find((p) => p.id === doc.projectId) ?? active;
+  const project = projects.find((p) => p.id === doc.projectId);
   const notify = useAppStore((s) => s.notify);
   const go = useAppStore((s) => s.go);
   const [showImage, setShowImage] = useState(true);
@@ -60,12 +64,13 @@ function DocView({ doc, fresh }: { doc: PaperDoc; fresh: boolean }) {
   };
 
   const toTasks = () => {
-    if (!project) return notify(tr('اختار مشروع من صفحة المهام أول'), 'warn');
     const todo = lines.filter((l) => (l.kind === 'task' || l.kind === 'shot' || l.kind === 'cue') && l.status !== 'done' && l.status !== 'cancelled' && l.text.trim());
     if (!todo.length) return notify(tr('ماكو أسطر مهام مفتوحة'), 'info');
-    const added = useTaskStore.getState().addTasks(todo.map((l) => ({ projectId: project.id, title: l.text.trim(), stage: project.kind === 'life' ? 'general' : 'final_cut', estimatedSessions: 1, source: 'manual' as const })));
-    notify(tr('انضافت {0} لـ«{1}»', nTasks(added.length), project.name), 'ok', () => added.forEach((t) => useTaskStore.getState().removeTask(t.id)));
-    useProjectStore.getState().setActiveProject(project.id);
+    // ورقة بلا مشروع: مهامها إلى قائمة اليوم
+    const target = project ?? listOf(homeSpace());
+    const added = useTaskStore.getState().addTasks(todo.map((l) => ({ projectId: target.id, title: l.text.trim(), stage: target.kind === 'life' ? 'general' : 'final_cut', estimatedSessions: 1, source: 'manual' as const })));
+    notify(tr('انضافت {0} لـ«{1}»', nTasks(added.length), target.name), 'ok', () => added.forEach((t) => useTaskStore.getState().removeTask(t.id)));
+    useProjectStore.getState().setActiveProject(target.id);
     go('tasks');
   };
 
@@ -107,6 +112,9 @@ function DocView({ doc, fresh }: { doc: PaperDoc; fresh: boolean }) {
             </button>
           )}
         </div>
+        {doc.mode === 'general' && lines.some((l) => l.unsure) && (
+          <p className="text-warn text-[12.5px] leading-relaxed">{tr('إذا كانت الورقة وصفة طبية فلا تعتمد على القراءة وحدها: تأكد من اسم الدواء والجرعة من الصيدلي أو الطبيب.')}</p>
+        )}
         <ol className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto">
           {lines.map((l, i) => (
             <li
@@ -163,7 +171,7 @@ function DocView({ doc, fresh }: { doc: PaperDoc; fresh: boolean }) {
           </button>
           <button type="button" className="ft-btn ft-btn-primary" onClick={toTasks}>
             <ListPlus size={15} />
-            {tr('حوّلها لمهام')}
+            {tr('أضفها إلى «{0}»', project?.name ?? tr('مهام اليوم'))}
           </button>
         </div>
       </section>
@@ -204,7 +212,7 @@ export function PaperPage() {
   const projects = useProjectStore((s) => s.projects);
   const notify = useAppStore((s) => s.notify);
   const fileRef = useRef<HTMLInputElement>(null);
-  const [available, setAvailable] = useState<boolean | null>(null);
+  const [available, setAvailable] = useState<'claude' | 'ocr' | false | null>(null);
   const [reading, setReading] = useState<string | null>(null);
   const [freshId, setFreshId] = useState<string | null>(null);
   const [showGlossary, setShowGlossary] = useState(false);
@@ -212,11 +220,19 @@ export function PaperPage() {
   // '' = الكل، '-' = بدون بروجكت
   const [filter, setFilter] = useState('');
   const shown = docs.filter((d) => !filter || (filter === '-' ? !projects.some((p) => p.id === d.projectId) : d.projectId === filter));
-  const projectForNew = filter && filter !== '-' ? filter : filter === '-' ? undefined : activeProject?.id;
+  // وجهة الورقة تُختار قبل القراءة، والمشروع يُنشأ بعد نجاحها فقط
+  const [dest, setDest] = useState<'today' | 'week' | 'project' | 'none'>('today');
+  const [destProject, setDestProject] = useState('');
+  const real = projects.filter((p) => !isList(p) && !p.archived);
+  const chosen = real.find((p) => p.id === destProject) ?? real.find((p) => p.id === activeProject?.id) ?? real[0];
+  const projectForNew = () => (dest === 'today' ? listOf(homeSpace()).id : dest === 'week' ? weekOf(homeSpace()).id : dest === 'project' ? chosen?.id : undefined);
+  const spaces = useSpaceStore((s) => s.spaces);
+  const edits = spaces.some((s) => kindOf(s) === 'edit');
+  const [mode, setMode] = useState<'edit' | 'general'>(() => (kindOf(homeSpace()) === 'edit' ? 'edit' : 'general'));
 
   const blank = () => {
     const id = newId();
-    add({ id, title: '', date: new Date().toLocaleDateString(locale), lines: [{ id: newId(), kind: 'task', text: '', status: 'todo', unsure: false }], createdAt: Date.now(), projectId: projectForNew });
+    add({ id, title: '', date: new Date().toLocaleDateString(locale), lines: [{ id: newId(), kind: 'task', text: '', status: 'todo', unsure: false }], createdAt: Date.now(), projectId: projectForNew(), mode });
     open(id);
   };
 
@@ -236,8 +252,10 @@ export function PaperPage() {
     try {
       const { base64, url } = await toJpeg(src);
       setReading(url);
-      const res = await ft.paper.read(base64, glossary);
-      if (!res.ok || !res.data) throw new Error(res.error ?? tr('ما قدرت أقرا الصورة'));
+      const local = available === 'ocr' ? await readLocal(base64, glossary, mode) : null;
+      const res = local ? { ok: true, data: local, error: undefined } : await ft.paper.read(base64, glossary, mode, available === 'claude' ? await toTiles(src) : []);
+      if (!res.ok || !res.data) throw new Error(paperError(res.error));
+      if (!res.data.lines.length) throw new Error(tr('لم أجد كتابة في هذه الصورة. جرّب صورة أقرب وبإضاءة أوضح.'));
       const id = newId();
       const saved = await ft.paper.saveImage(id, base64);
       const doc: PaperDoc = {
@@ -247,7 +265,8 @@ export function PaperPage() {
         lines: res.data.lines.map((l) => ({ ...l, id: newId() })),
         image: saved.ok ? saved.data : undefined,
         createdAt: Date.now(),
-        projectId: projectForNew,
+        projectId: projectForNew(),
+        mode,
       };
       add(doc);
       open(id);
@@ -313,8 +332,9 @@ export function PaperPage() {
         <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_320px] gap-4">
           <section className="ft-glass min-h-0 overflow-y-auto p-4" aria-label={tr('أوراقك')}>
             {available === false && (
-              <p className="text-warn mb-3 text-[13px]">{tr('القراءة تشتغل بس داخل البرنامج على الويندوز، ولازم Claude Code مثبت ومسجّل دخول.')}</p>
+              <p className="text-warn mb-3 text-[13px]">{tr('القراءة تعمل داخل البرنامج على ويندوز فقط.')}</p>
             )}
+            {available === 'ocr' && <p className="text-muted mb-3 text-[12.5px] leading-relaxed">{tr('تُقرأ أوراقك على حاسبتك دون إنترنت: بالنموذج المحلي إذا كان يرى الصور، وإلا بقارئ ويندوز. الخط الإنجليزي يُقرأ جيداً، أما العربي بخط اليد فأضعف وفيه أخطاء، فراجع الأسطر دائماً.')}</p>}
             {shown.length ? (
               <ul className="grid grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-3">
                 {shown.map((d) => (
@@ -337,6 +357,37 @@ export function PaperPage() {
           </section>
           <aside className="flex min-h-0 flex-col gap-4 overflow-y-auto">
             <Card>
+              <span className="ft-section-title">{tr('إلى أين تذهب الورقة؟')}</span>
+              <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label={tr('إلى أين تذهب الورقة؟')}>
+                {([
+                  ['today', tr('مهام اليوم')],
+                  ['week', tr('مهام الأسبوع')],
+                  ['project', tr('مشروع')],
+                  ['none', tr('بلا مشروع')],
+                ] as const).map(([id, label]) => (
+                  <button key={id} type="button" role="radio" aria-checked={dest === id} disabled={id === 'project' && !real.length} className={`ft-btn ${dest === id ? 'border-accent! bg-accent-soft! text-accent' : ''}`} onClick={() => setDest(id)}>
+                    {label}
+                  </button>
+                ))}
+              </div>
+              {dest === 'project' && (
+                <select className="ft-input" value={chosen?.id ?? ''} aria-label={tr('المشروع')} onChange={(e) => setDestProject(e.target.value)}>
+                  {real.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
+              )}
+              {edits && (
+                <>
+                  <span className="text-muted text-[12.5px]">{tr('نوع الورقة')}</span>
+                  <Pills label={tr('نوع الورقة')} value={mode} onChange={(v) => setMode(v as typeof mode)} options={[{ id: 'edit', label: tr('دفتر مونتاج') }, { id: 'general', label: tr('أي خط آخر') }]} />
+                </>
+              )}
+              <p className="text-muted text-[12px] leading-relaxed">{tr('تراجع الأسطر وتصحّحها أولاً، ثم تضيفها إلى المهام بضغطة.')}</p>
+            </Card>
+            <Card>
               <span className="ft-section-title flex items-center gap-1.5">
                 <Smartphone size={13} />
                 {tr('صور من التلفون')}
@@ -353,14 +404,14 @@ export function PaperPage() {
                 <p className="text-muted text-[12.5px]">{tr('صوّر من التلفون من صفحة النقل، وتطلع هنا.')}</p>
               )}
             </Card>
-            <Card>
+            {mode === 'edit' && <Card>
               <button type="button" className="flex items-center justify-between text-start" onClick={() => setShowGlossary((v) => !v)} aria-expanded={showGlossary}>
                 <span className="ft-section-title">{tr('اختصاراتك')}</span>
                 <span className="text-faint text-[12px]">{showGlossary ? tr('إخفاء') : tr('تعديل')}</span>
               </button>
               <p className="text-muted text-[12px]">{tr('كل سطر: الاختصار = معناه. يساعد القراءة تفهم خطك.')}</p>
               {showGlossary && <textarea className="ft-input ft-mono min-h-48 py-2! text-[12px]!" dir="auto" value={glossary} onChange={(e) => setGlossary(e.target.value)} aria-label={tr('اختصاراتك')} />}
-            </Card>
+            </Card>}
           </aside>
         </div>
       )}

@@ -7,7 +7,7 @@ export function CountUp({ value, digits = 0 }: { value: number; digits?: number 
   const [shown, setShown] = useState(0);
   const from = useRef(0);
   useEffect(() => {
-    if (document.documentElement.dataset.motion === 'off' || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (document.documentElement.dataset.motion === 'off') {
       from.current = value;
       setShown(value);
       return;

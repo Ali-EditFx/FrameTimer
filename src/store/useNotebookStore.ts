@@ -6,16 +6,16 @@ import { persistStorage } from './storage';
 
 /** حدود حتى لا يكبر ملف الحفظ بلا نهاية */
 export const PAGE_LIMIT = 50_000;
-export const MAX_IMAGES = 12;
-export const MAX_BOXES = 40;
-export const MAX_STROKES = 400;
-export const MAX_POINTS = 1500;
+export const MAX_IMAGES = 200;
+export const MAX_BOXES = 2000;
+export const MAX_STROKES = 5000;
+export const MAX_POINTS = 6000;
 
 export interface NoteImage {
   id: string;
   /** مسار الملف (نفس مجلد الألبوم) */
   file: string;
-  /** x و w نسبة من عرض الورقة، y بالبكسل من أعلاها */
+  /** x و w نسبة من عرض الورقة، y بالبكسل من أعلاها. اللوح مفتوح: القيم قد تخرج عن الورقة */
   x: number;
   y: number;
   w: number;
@@ -37,6 +37,8 @@ export interface NoteBox extends TextStyle {
   y: number;
   w: number;
   text: string;
+  /** x هو الحافة اليمنى (نص عربي): النص يكبر نحو اليسار */
+  end?: boolean;
 }
 export type StrokeKind = 'pen' | 'mark' | 'line' | 'arrow' | 'rect' | 'ellipse' | 'tri';
 /** pts: [x%, y, x%, y, …] */
@@ -55,9 +57,8 @@ export interface NotePage {
   strokes?: Stroke[];
   /** خط النص الأساسي */
   style?: TextStyle;
-  /** حجم الورقة بالبكسل (0 = بعرض النافذة) */
+  /** عرض مرجعي بالبكسل تُنسب إليه قيم x (صفحات قديمة اختارت حجماً). اللوح نفسه بلا حدود */
   width?: number;
-  height?: number;
 }
 
 export const NOTEBOOK_THEMES = [
@@ -87,6 +88,13 @@ export const PATTERNS = [
 ] as const;
 export type Pattern = (typeof PATTERNS)[number]['id'];
 
+/** صفحات قديمة: نص الورقة الأساسي يصير نصاً حرّاً على اللوح، بنفس مكانه وخطه */
+export const freeText = (p: NotePage): NotePage => {
+  if (!p.text.trim()) return p;
+  const end = /[\u0600-\u06FF]/.test(p.text);
+  return { ...p, text: '', boxes: [{ id: 'main', x: end ? 98 : 2, y: 24, w: 96, end, text: p.text, ...p.style }, ...(p.boxes ?? [])] };
+};
+
 const empty = (): NotePage => ({ title: '', text: '', images: [] });
 /** الصفحات القديمة كانت نصاً فقط */
 export const pageOf = (v: string | NotePage | undefined): NotePage => (typeof v === 'string' ? { ...empty(), text: v } : (v ?? empty()));
@@ -111,7 +119,7 @@ const clean = (p: NotePage): NotePage => ({
   text: p.text.slice(0, PAGE_LIMIT),
   title: p.title.slice(0, 120),
   images: p.images.slice(0, MAX_IMAGES),
-  boxes: p.boxes?.slice(0, MAX_BOXES).map((b) => ({ ...b, text: b.text.slice(0, 5000) })),
+  boxes: p.boxes?.slice(0, MAX_BOXES).map((b) => ({ ...b, text: b.text.slice(0, PAGE_LIMIT) })),
   strokes: p.strokes?.slice(-MAX_STROKES).map((s) => ({ ...s, pts: s.pts.slice(0, MAX_POINTS * 2) })),
 });
 

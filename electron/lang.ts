@@ -6,6 +6,9 @@ import { app } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
 import { EN } from '../src/lib/en';
+import FUSHA from '../src/lib/fusha.json';
+
+const AR: Record<string, string> = FUSHA;
 
 const file = () => path.join(app.getPath('userData'), 'lang.txt');
 
@@ -31,6 +34,6 @@ export function saveMainLang(value: unknown): void {
 }
 
 export function tr(ar: string, ...args: Array<string | number | null | undefined>): string {
-  const text = english ? (EN[ar] ?? ar) : ar;
+  const text = english ? (EN[ar] ?? ar) : (AR[ar] ?? ar);
   return args.length ? text.replace(/\{(\d)\}/g, (_, i) => String(args[Number(i)] ?? '')) : text;
 }

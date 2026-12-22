@@ -1,18 +1,19 @@
-/** الديدلاين: اختياري لكل مشروع مونتاج. يطلع العداد وهل يكفي الوقت. */
+/** الديدلاين: اختياري لكل مشروع (لا للقوائم العامة). يطلع العداد وهل يكفي الوقت. */
 import { useState } from 'react';
 import { CalendarClock, HeartHandshake, X } from 'lucide-react';
 import { useForecast } from '@/hooks/useForecast';
 import { deadlineInfo, endOfDay, toDateInput, type DeadlineInfo } from '@/lib/deadline';
 import { duration, nDays, tr } from '@/lib/i18n';
+import { isList } from '@/lib/spaces';
 import { useAppStore } from '@/store/useAppStore';
 import { selectActiveProject, useProjectStore } from '@/store/useProjectStore';
 
-/** معلومات ديدلاين المشروع النشط (null إذا يومي أو بدون ديدلاين) */
+/** معلومات ديدلاين المشروع النشط (null إذا قائمة عامة أو بدون ديدلاين) */
 export function useDeadline(): (DeadlineInfo & { deadline: number }) | null {
   const project = useProjectStore(selectActiveProject);
   const hours = useProjectStore((s) => s.workHoursPerDay);
   const f = useForecast();
-  if (!project?.deadline || (project.kind ?? 'edit') !== 'edit') return null;
+  if (!project?.deadline || isList(project)) return null;
   return { ...deadlineInfo(project.deadline, f.open.length ? f.workMs : 0, hours, f.now), deadline: project.deadline };
 }
 
@@ -49,12 +50,12 @@ export function DeadlineLine() {
   );
 }
 
-/** زر تحديد الديدلاين للمشروع النشط (مونتاج فقط) */
+/** زر تحديد الديدلاين للمشروع النشط */
 export function DeadlinePicker() {
   const project = useProjectStore(selectActiveProject);
   const setDeadline = useProjectStore((s) => s.setDeadline);
   const [open, setOpen] = useState(false);
-  if (!project || (project.kind ?? 'edit') !== 'edit') return null;
+  if (!project || isList(project)) return null;
 
   if (!open && !project.deadline) {
     return (

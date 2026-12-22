@@ -1,20 +1,14 @@
-/** أنت: المي، الأكل، العادات، وملفك الشخصي. التقديرات مكتوب مصدرها، ومو نصيحة طبية. */
+/** صحتك وعاداتك: الماء والنوم والوزن والأكل، العادات والأهداف، التقارير، وملفك. التقديرات مكتوب مصدرها، ومو نصيحة طبية. */
 import { useState } from 'react';
 import { Check, Droplets, ExternalLink, Flame, Minus, Plus, Trash2, Utensils } from 'lucide-react';
 import { Card, PageHeader, Pills, Stepper } from '@/components/ui';
 import { CountUp } from '@/components/CountUp';
 import { k, lang, locale, tr } from '@/lib/i18n';
 import { todayKey } from '@/store/storage';
-import { dailyCalories, habitsFor, HABIT_IDEAS, newLifeId, useLifeStore, waterGoal, type Activity, type Role, type Sex, type WeightGoal } from '@/store/useLifeStore';
+import { dailyCalories, habitsFor, HABIT_IDEAS, newLifeId, useLifeStore, waterGoal, type Activity, type Sex, type WeightGoal } from '@/store/useLifeStore';
+import { GoalsCard, HealthReports, QuitCard, SleepCard, WeightCard } from '@/components/Health';
 import { useFaithStore } from '@/store/useFaithStore';
 
-export const ROLES: Array<{ id: Role; label: string }> = [
-  { id: 'editor', label: k('مونتير') },
-  { id: 'freelancer', label: k('فريلانسر') },
-  { id: 'job', label: k('موظف') },
-  { id: 'student', label: k('طالب') },
-  { id: 'athlete', label: k('رياضي') },
-];
 const ACTIVITY: Array<{ id: string; label: string }> = [
   { id: '1.2', label: k('أغلب يومي جلوس') },
   { id: '1.375', label: k('حركة خفيفة') },
@@ -112,6 +106,7 @@ function FoodCard() {
   const total = list.reduce((a, m) => a + m.kcal, 0);
   const need = dailyCalories(profile);
   const [name, setName] = useState('');
+  const recent = [...new Map(Object.keys(meals).sort().slice(-30).flatMap((d) => meals[d]).filter((m) => m.kcal).map((m) => [m.name, m])).values()].slice(-6).reverse();
   const [kcal, setKcal] = useState('');
   return (
     <Card className="ft-lift">
@@ -143,6 +138,11 @@ function FoodCard() {
           <Plus size={16} />
         </button>
       </form>
+      {recent.length > 0 && (
+        <div className="flex flex-wrap gap-1.5">
+          {recent.map((m) => <button key={m.name} type="button" className="ft-chip hover:bg-hover hover:text-fg" onClick={() => addMeal(m.name, m.kcal)}><Plus size={12} />{m.name} · {m.kcal}</button>)}
+        </div>
+      )}
       <ul className="flex flex-col gap-1">
         {list.map((m) => (
           <li key={m.id} className="ft-inset flex items-center gap-2 px-2.5 py-1.5 text-[13px]">
@@ -241,7 +241,7 @@ const Field = ({ label, children }: { label: string; children: React.ReactNode }
 );
 
 export function ProfileForm() {
-  const { profile: p, setProfile, roles, setRoles } = useLifeStore();
+  const { profile: p, setProfile } = useLifeStore();
   const number = (key: 'age' | 'weight' | 'height', min: number, max: number) => (
     <input className="ft-input" type="number" min={min} max={max} defaultValue={p[key] ?? ''} key={String(p[key])} onBlur={(e) => {
       const v = +e.target.value;
@@ -299,40 +299,41 @@ export function ProfileForm() {
           </select>
         </Field>
       </div>
-      <span className="text-muted text-[12.5px]">{tr('ماذا تعمل؟ (يمكنك اختيار أكثر من واحد)')}</span>
-      <div className="flex flex-wrap items-center gap-2" role="group" aria-label={tr('ماذا تعمل؟ (يمكنك اختيار أكثر من واحد)')}>
-        {ROLES.map((r) => {
-          const on = roles.includes(r.id);
-          return (
-            <button key={r.id} type="button" aria-pressed={on} className={`ft-btn ${on ? 'border-accent! bg-accent-soft!' : ''}`} onClick={() => setRoles(on ? roles.filter((x) => x !== r.id) : [...roles, r.id])}>
-              {on && <Check size={14} className="text-accent" />}
-              {tr(r.label)}
-            </button>
-          );
-        })}
-      </div>
     </div>
   );
 }
 
+type Tab = 'today' | 'habits' | 'reports' | 'profile';
 export function MePage() {
   const name = useLifeStore((s) => s.profile.name);
   const goal = useLifeStore((s) => s.profile.goal);
   const setProfile = useLifeStore((s) => s.setProfile);
-  const [tab, setTab] = useState<'today' | 'profile'>('today');
+  const [tab, setTab] = useState<Tab>('today');
   return (
     <div className="ft-page flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
-      <PageHeader title={name ? tr('هلا {0}', name) : tr('أنت')} subtitle={tr('جسمك وعاداتك. كله يبقى على حاسبتك.')}>
-        <Pills<'today' | 'profile'> label={tr('القسم')} value={tab} onChange={setTab} options={[{ id: 'today', label: tr('اليوم') }, { id: 'profile', label: tr('ملفي') }]} />
+      <PageHeader title={tr('صحتك وعاداتك')} subtitle={name ? tr('أهلاً {0}. كل ما تسجله يبقى على جهازك.', name) : tr('كل ما تسجله يبقى على جهازك.')}>
+        <Pills<Tab> label={tr('القسم')} value={tab} onChange={setTab} options={[{ id: 'today', label: tr('اليوم') }, { id: 'habits', label: tr('العادات والأهداف') }, { id: 'reports', label: tr('التقارير') }, { id: 'profile', label: tr('ملفي') }]} />
       </PageHeader>
       {tab === 'today' ? (
-        <div className="grid grid-cols-2 items-start gap-4 max-[1150px]:grid-cols-1">
+        <div key={tab} className="ft-stagger grid grid-cols-2 items-start gap-4 max-[1150px]:grid-cols-1">
+          <WaterCard />
           <div className="flex flex-col gap-4">
-            <WaterCard />
-            <FoodCard />
+            <SleepCard />
+            <WeightCard />
           </div>
           <HabitsCard />
+          <FoodCard />
         </div>
+      ) : tab === 'habits' ? (
+        <div key={tab} className="ft-stagger grid grid-cols-2 items-start gap-4 max-[1150px]:grid-cols-1">
+          <GoalsCard />
+          <div className="flex flex-col gap-4">
+            <QuitCard />
+            <HabitsCard />
+          </div>
+        </div>
+      ) : tab === 'reports' ? (
+        <HealthReports />
       ) : (
         <>
           <Card>

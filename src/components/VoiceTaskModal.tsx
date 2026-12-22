@@ -22,7 +22,9 @@ import {
 import { useAppStore } from '@/store/useAppStore';
 import { selectActiveProject, useProjectStore } from '@/store/useProjectStore';
 import { useSettingsStore } from '@/store/useSettingsStore';
+import { kindOf } from '@/store/useSpaceStore';
 import { useTaskStore } from '@/store/useTaskStore';
+import { homeSpace, listOf } from '@/lib/spaces';
 import { tr } from '@/lib/i18n';
 
 type Phase = 'record' | 'processing' | 'type' | 'review';
@@ -148,7 +150,7 @@ function VoiceTaskModalBody({ onClose }: { onClose(): void }) {
   const save = () => {
     const valid = drafts.filter((d) => d.title.trim());
     if (!valid.length) return;
-    const target = project ?? createProject(newProjectName.trim() || tr('مشروع جديد'), 'unknown');
+    const target = project ?? (newProjectName.trim() ? createProject(newProjectName.trim(), 'unknown', kindOf(homeSpace()), homeSpace().id) : listOf(homeSpace()));
     const created = addTasks(
       valid.map((d) => ({
         projectId: target.id,

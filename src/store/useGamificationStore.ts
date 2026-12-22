@@ -22,7 +22,7 @@ import type {
   AlarmToneId,
   AmbientSoundId,
   EditorTask,
-  EquippedItems,
+  FrameId,
   GamificationState,
   ID,
   LogoId,
@@ -32,8 +32,9 @@ import type {
   SkinId,
   TimerSessionRecord,
   TimerStyleId,
+  TitleId,
 } from '@/types/app';
-import { DEFAULT_EQUIPPED, FREE_ITEM_IDS, PREMIUM_SOUND_VALUES, SHOP_BY_ID, itemByValue } from '@/data/shopItems';
+import { DEFAULT_EQUIPPED, EQUIP_SLOT, FREE_ITEM_IDS, PREMIUM_SOUND_VALUES, SHOP_BY_ID, itemByValue } from '@/data/shopItems';
 import { EMERGENCY_EXIT_PENALTY_POINTS, VIOLATION_PENALTY_POINTS } from '@/data/focusDefaults';
 import { pointsText } from '@/lib/format';
 import { fileStateStorage, todayKey, useFocusStatsStore } from './storage';
@@ -167,7 +168,9 @@ export const useGamificationStore = create<GamificationStore>()(
             useAudioStore.getState().unlockPremium(item.value as AmbientSoundId);
             break;
           case 'logo':
-            break; // يُقرأ مباشرة من equipped.logo
+          case 'title':
+          case 'frame':
+            break; // تُقرأ مباشرة من equipped
         }
       };
 
@@ -281,11 +284,8 @@ export const useGamificationStore = create<GamificationStore>()(
             unlockedItemIds: s.unlockedItemIds.filter((x) => x !== itemId),
             transactions: s.transactions.map((t) => (t.itemId === itemId && t.reason === 'purchase' ? { ...t, undone: true } : t)),
           }));
-          const eq = get().equipped;
-          if (item.category === 'skin' && eq.skin === item.value) get().equip(itemByValue('skin', DEFAULT_EQUIPPED.skin)!.id);
-          if (item.category === 'logo' && eq.logo === item.value) get().equip(itemByValue('logo', DEFAULT_EQUIPPED.logo)!.id);
-          if (item.category === 'timer_style' && eq.timerStyle === item.value) get().equip(itemByValue('timer_style', DEFAULT_EQUIPPED.timerStyle)!.id);
-          if (item.category === 'alarm' && eq.alarmTone === item.value) get().equip(itemByValue('alarm', DEFAULT_EQUIPPED.alarmTone)!.id);
+          const slot = EQUIP_SLOT[item.category];
+          if (slot && get().equipped[slot] === item.value) get().equip(itemByValue(item.category, DEFAULT_EQUIPPED[slot])!.id);
           if (item.category === 'alarm' || item.category === 'ambient') useAudioStore.getState().lockPremium(item.value as AlarmToneId | AmbientSoundId);
           transact(item.price, 'refund', tr('رجّعت «{0}»', item.name));
           return true;
@@ -329,17 +329,8 @@ export const useGamificationStore = create<GamificationStore>()(
         equip(itemId) {
           const item = SHOP_BY_ID[itemId];
           if (!item || !get().isOwned(itemId)) return false;
-          const patch: Partial<EquippedItems> =
-            item.category === 'skin'
-              ? { skin: item.value as SkinId }
-              : item.category === 'logo'
-                ? { logo: item.value as LogoId }
-                : item.category === 'timer_style'
-                  ? { timerStyle: item.value as TimerStyleId }
-                  : item.category === 'alarm'
-                    ? { alarmTone: item.value as AlarmToneId }
-                    : {};
-          if (Object.keys(patch).length) set((s) => ({ equipped: { ...s.equipped, ...patch } }));
+          const slot = EQUIP_SLOT[item.category];
+          if (slot) set((s) => ({ equipped: { ...s.equipped, [slot]: item.value } }));
           applyItem(item);
           return true;
         },
@@ -402,6 +393,8 @@ export const useGamificationStore = create<GamificationStore>()(
             logo: owned('logo', eq.logo, DEFAULT_EQUIPPED.logo) as LogoId,
             timerStyle: owned('timer_style', eq.timerStyle, DEFAULT_EQUIPPED.timerStyle) as TimerStyleId,
             alarmTone: owned('alarm', eq.alarmTone, DEFAULT_EQUIPPED.alarmTone) as AlarmToneId,
+            title: owned('title', eq.title, DEFAULT_EQUIPPED.title) as TitleId,
+            frame: owned('frame', eq.frame, DEFAULT_EQUIPPED.frame) as FrameId,
           },
         };
       },

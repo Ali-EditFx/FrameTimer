@@ -68,6 +68,7 @@ function StatusBar({ status, refresh }: { status: AiStatus | null; refresh(): vo
 export function ChatPanel({ thread, placeholder, empty }: { thread: Thread; placeholder: string; empty?: React.ReactNode }) {
   const messages = useAssistantStore((s) => s.threads[thread]);
   const busy = useAssistantStore((s) => s.busy);
+  const work = useAssistantStore((s) => s.work);
   const autoStart = useAssistantStore((s) => s.autoStart);
   const clear = useAssistantStore((s) => s.clear);
   const notify = useAppStore((s) => s.notify);
@@ -78,13 +79,15 @@ export function ChatPanel({ thread, placeholder, empty }: { thread: Thread; plac
   const listRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
+  // يُحمّل عند أول حرف لا عند فتح الصفحة: التحميل يزاحم كرت الشاشة فتتقطع حركة الانتقال
+  const typing = !!text;
   useEffect(() => {
-    if (autoStart) void ft?.ai.status().then(async (s) => {
+    if (autoStart && typing) void ft?.ai.status().then(async (s) => {
         if (!s.installed) return;
         await ft?.ai.start();
         refresh();
       });
-  }, [autoStart]);
+  }, [autoStart, typing]);
 
   useEffect(() => {
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: 'smooth' });
@@ -150,8 +153,8 @@ export function ChatPanel({ thread, placeholder, empty }: { thread: Thread; plac
         {!messages.length && empty}
         {messages.map((m) =>
           m.role === 'action' ? (
-            <div key={m.id} className="text-ok flex items-center gap-1.5 self-center text-[12px]">
-              <Check size={13} />
+            <div key={m.id} className={`${m.error ? 'text-danger' : 'text-ok bg-ok/10'} flex items-center gap-1.5 self-start rounded-full px-3 py-1 text-[12.5px]`}>
+              {m.error ? <X size={13} /> : <Check size={13} />}
               {m.text}
             </div>
           ) : (
@@ -167,13 +170,20 @@ export function ChatPanel({ thread, placeholder, empty }: { thread: Thread; plac
             </div>
           ),
         )}
-        {mine && !messages.at(-1)?.text && (
-          <div className="text-muted bg-well flex items-center gap-2 self-start rounded-2xl px-3.5 py-2.5 text-[13px]">
-            <Loader2 size={14} className="animate-spin" />
-            {status?.ready ? tr('يفكر…') : tr('دا يشغّل الموديل… أول مرة تاخذ شوية')}
-          </div>
-        )}
       </div>
+
+      {mine && (
+        <div className="bg-well flex flex-col gap-1.5 rounded-xl px-3.5 py-2.5" role="status">
+          <span className="text-muted flex items-center gap-2 text-[13px]">
+            <Loader2 size={14} className="animate-spin" />
+            <span className="flex-1">{work?.label ?? tr('يفكر…')}</span>
+            {work?.pct != null && <span className="ft-mono text-[12px]" dir="ltr">{work.pct}%</span>}
+          </span>
+          <span className="bg-hover relative h-1.5 overflow-hidden rounded-full">
+            <span className={`bg-accent absolute inset-y-0 start-0 rounded-full ${work?.pct == null ? 'ft-busy w-1/3' : 'transition-[width] duration-300'}`} style={work?.pct == null ? undefined : { width: `${work.pct}%` }} />
+          </span>
+        </div>
+      )}
 
       {images.length > 0 && (
         <div className="flex gap-2">

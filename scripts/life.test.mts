@@ -7,6 +7,7 @@ const m = await load(`
   export * from '@/store/useFaithStore';
   export * from '@/lib/prayer';
   export * from '@/data/quranMeta';
+  export { freeText } from '@/store/useNotebookStore';
   export { useGamificationStore } from '@/store/useGamificationStore';
 `);
 const MIN = 60_000;
@@ -72,3 +73,18 @@ assert.equal(pts(), 0);
 }
 console.log('life ok');
 process.exit(0);
+
+// أوراق المصحف: تغطي كل الآيات بالترتيب، وكل ورقة لسورة واحدة، وكل سورة تبدأ ورقة
+assert.equal(m.SHEETS[0].start, 0);
+assert.equal(m.SHEETS.at(-1).end, m.TOTAL_AYAT);
+assert.ok(m.SHEETS.every((s: { start: number; end: number }, i: number) => s.end > s.start && (!i || s.start === m.SHEETS[i - 1].end)));
+assert.ok(m.SHEETS.every((s: { start: number; end: number }) => m.ayahRef(s.start).surah === m.ayahRef(s.end - 1).surah));
+assert.ok(m.SURAH_START.slice(0, 114).every((a: number) => m.SHEETS[m.sheetOf(a)].start === a));
+// دفتر قديم: النص الأساسي ينتقل كاملاً إلى اللوح ولا يضيع معه شيء
+const old = { title: 't', text: 'س'.repeat(20_000), images: [], boxes: [{ id: 'b', x: 1, y: 1, w: 9, text: 'x' }], style: { size: 20 } };
+const free = m.freeText(old);
+assert.equal(free.text, '');
+assert.equal(free.boxes[0].text.length, 20_000);
+assert.equal(free.boxes[0].size, 20);
+assert.equal(free.boxes.length, 2);
+assert.equal(m.freeText(free), free);

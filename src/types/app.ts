@@ -67,6 +67,9 @@ export interface EditorTask {
   /** الدقائق المركّزة الفعلية المحتسبة لهذه المهمة */
   spentMinutes: number;
   notes?: string;
+  /** صورة مرجعية (مسار محلي) واسم أيقونة */
+  image?: string;
+  icon?: string;
   /** لون المهمة في التايملاين (#rrggbb)؛ بدونه لون تلقائي */
   color?: string;
   source: TaskSource;
@@ -104,6 +107,20 @@ export interface EditorProject {
   name: string;
   /** غير موجود = مشروع مونتاج */
   kind?: SpaceKind;
+  /** المساحة (بدونها: حسب النوع، راجع spaceIdOf) */
+  spaceId?: ID;
+  /** قائمة عامة للمساحة لا مشروع بعينه */
+  list?: boolean;
+  /** «مهام الأسبوع»: يوم نهاية ذلك الأسبوع */
+  week?: string;
+  /** صورة الغلاف (مسار محلي) والوصف */
+  cover?: string;
+  description?: string;
+  /** أول يوم عمل فعلي عليه، وتاريخ تسليمه */
+  startedAt?: Timestamp;
+  deliveredAt?: Timestamp;
+  /** تعديلات طلبها العميل */
+  revisions?: Revision[];
   editorApp: EditorAppType;
   /** مسار ملف المشروع (.prproj / .aep / .drp / draft_content.json) */
   filePath?: string;
@@ -132,6 +149,19 @@ export interface EditorProject {
   deadline?: Timestamp;
 }
 
+/** تعديل مطلوب على مقطع أو مشروع */
+export interface Revision {
+  id: ID;
+  text: string;
+  /** موضعه في المقطع، مثل 0:42 */
+  time?: string;
+  /** المقطع أو المهمة التي يخصّها */
+  taskId?: ID;
+  image?: string;
+  done?: boolean;
+  at: Timestamp;
+}
+
 export interface TemplateStep {
   title: string;
   stage: EditingStage;
@@ -143,6 +173,8 @@ export interface TaskTemplate {
   id: ID;
   name: string;
   kind: SpaceKind;
+  /** يظهر لمساحات هذه الأدوار فقط؛ بدونه يظهر لكل مساحة من نوعه */
+  roles?: string[];
   steps: TemplateStep[];
 }
 
@@ -183,6 +215,12 @@ export interface Reward {
   /** الدقائق الباقية إذا بدأ بالجائزة ووقفها قبل ما تخلص */
   minutesLeft?: number;
   claimedAt?: Timestamp;
+  /** تتجدد بعد أخذها بهذا العدد من الأيام */
+  everyDays?: number;
+  /** جوائز مؤجلة في المخزون، وما بقي من المفتوحة منها */
+  banked?: number;
+  bankedLeft?: number;
+  image?: string;
 }
 
 /* ============================================================
@@ -218,6 +256,8 @@ export interface PaperDoc {
   projectId?: ID;
   /** المستخدم صححها وثبّتها كمثال للقراءة الجاية */
   learned?: boolean;
+  /** general = أي خط، بدونه دفتر مونتاج */
+  mode?: 'edit' | 'general';
 }
 
 /* ============================================================
@@ -447,7 +487,7 @@ export interface DisplayInfo {
  * النقاط والمتجر
  * ============================================================ */
 
-export type SkinId = 'ember' | 'paper' | 'adobe-charcoal' | 'davinci-slate' | 'pure-oled' | 'warm-studio' | 'cool-silver-glass' | 'forest' | 'midnight' | 'plum' | 'sunset' | 'sand' | 'rose' | 'ocean-deep' | 'olive' | 'copper' | 'cherry' | 'lavender' | 'graphite-lime' | 'desert-night' | 'arctic' | 'teal' | 'coffee' | 'storm' | 'emerald';
+export type SkinId = 'ember' | 'paper' | 'adobe-charcoal' | 'davinci-slate' | 'pure-oled' | 'warm-studio' | 'cool-silver-glass' | 'forest' | 'midnight' | 'plum' | 'sunset' | 'sand' | 'rose' | 'ocean-deep' | 'olive' | 'copper' | 'cherry' | 'lavender' | 'graphite-lime' | 'desert-night' | 'arctic' | 'teal' | 'coffee' | 'storm' | 'emerald' | 'ruby' | 'sapphire' | 'amber' | 'mint' | 'dusk' | 'steel' | 'royal' | 'aurora' | 'neon' | 'sky-day' | 'blossom';
 export type LogoId = 'timeline_blade' | 'keyframe_diamond' | 'cinema_lens' | 'golden_clapper' | 'frame_4k' | 'waveform' | 'film_reel' | 'crown';
 export type AmbientSoundId =
   | 'rain'
@@ -467,7 +507,10 @@ export type AmbientSoundId =
   | 'underwater';
 export type AlarmToneId = 'studio_bell' | 'digital_pulse' | 'deep_focus' | 'cinema_bell' | 'studio_click' | 'marimba' | 'kalimba' | 'singing_bowl' | 'harp_rise' | 'soft_chime' | 'gong' | 'piano_chord' | 'retro_coin';
 
-export type ShopCategory = 'skin' | 'logo' | 'timer_style' | 'ambient' | 'alarm';
+export type ShopCategory = 'skin' | 'logo' | 'timer_style' | 'ambient' | 'alarm' | 'title' | 'frame';
+/** لقب يظهر بجانب اسمك، وإطار حول صورتك (لوحة المتصدرين) */
+export type TitleId = `title_${string}`;
+export type FrameId = `frame_${string}`;
 
 export interface ShopItem {
   id: ID;
@@ -477,7 +520,7 @@ export interface ShopItem {
   /** 0 = مجاني ومملوك دائماً */
   price: number;
   /** القيمة المرتبطة (SkinId / LogoId / TimerStyleId / AmbientSoundId / AlarmToneId) */
-  value: SkinId | LogoId | TimerStyleId | AmbientSoundId | AlarmToneId;
+  value: SkinId | LogoId | TimerStyleId | AmbientSoundId | AlarmToneId | TitleId | FrameId;
   /** ألوان المعاينة للسكينات: [الخلفية، اللوحة، اللون المميز] */
   swatch?: [string, string, string];
 }
@@ -487,6 +530,8 @@ export interface EquippedItems {
   logo: LogoId;
   timerStyle: TimerStyleId;
   alarmTone: AlarmToneId;
+  title: TitleId;
+  frame: FrameId;
 }
 
 export type PointReason =
@@ -597,6 +642,8 @@ export type WhisperModel = 'medium' | 'large-v3-turbo' | 'small';
 export interface CompanionSettings {
   serverUrl: string;
   whisperModel: WhisperModel;
+  /** قاموس المستخدم: أسماء ومصطلحات يكتبها الإملاء كما هي */
+  words?: string;
   /** مفتاح LLM اختياري — يبقى محلياً فقط */
   llmApiKey?: string;
   autoConnect: boolean;
@@ -708,6 +755,8 @@ export interface CompanionConnectionInfo extends CompanionHealth {
 /** ملف أرسلته الحاسبة وينتظر التنزيل من التلفون */
 export interface AiStatus {
   installed: boolean;
+  /** النموذج المختار يرى الصور */
+  vision?: boolean;
   running: boolean;
   ready: boolean;
   url?: string;
@@ -979,9 +1028,10 @@ export interface FrameTimerAPI {
     savePdf(html: string, name: string): Promise<IpcResult<string>>;
   };
   paper: {
-    available(): Promise<boolean>;
-    /** jpegBase64 بدون ترويسة data: */
-    read(jpegBase64: string, glossary: string): Promise<IpcResult<PaperReadResult>>;
+    /** claude = بحساب المستخدم، ocr = قارئ ويندوز (والنموذج المحلي قبله إن وُجد) */
+    available(): Promise<'claude' | 'ocr'>;
+    /** jpegBase64 بدون ترويسة data:، tiles أجزاء مكبّرة من الصفحة نفسها */
+    read(jpegBase64: string, glossary: string, mode: 'edit' | 'general', tiles: string[]): Promise<IpcResult<PaperReadResult>>;
     saveImage(id: ID, jpegBase64: string): Promise<IpcResult<string>>;
     /** صورة محلية ← data URL (لصور وصلت من التلفون) */
     loadImage(filePath: string): Promise<IpcResult<string>>;

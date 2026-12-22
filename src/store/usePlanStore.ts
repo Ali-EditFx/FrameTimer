@@ -12,6 +12,8 @@ export interface PlanBlock {
   id: ID;
   title: string;
   kind: BlockKind;
+  /** أيقونة يختارها المستخدم أو صورة؛ بدونها أيقونة النوع */
+  icon?: string;
   start: number;
   minutes: number;
   taskId?: ID;
@@ -66,11 +68,11 @@ export function insertNow(blocks: PlanBlock[], add: PlanBlock): PlanBlock[] {
 }
 
 /** يبني خطة من قائمة: جلسات بيناتها راحة، حول المواعيد الثابتة */
-export function buildPlan(items: Array<{ title: string; minutes: number; kind?: BlockKind; taskId?: ID }>, from: number, fixed: PlanBlock[] = [], breakMin = 10, until = Infinity): PlanBlock[] {
+export function buildPlan(items: Array<{ title: string; minutes: number; kind?: BlockKind; taskId?: ID; icon?: string }>, from: number, fixed: PlanBlock[] = [], breakMin = 10, until = Infinity): PlanBlock[] {
   let at = from;
   const flexible: PlanBlock[] = [];
   items.forEach((it, i) => {
-    flexible.push({ id: newBlockId(), title: it.title, kind: it.kind ?? 'work', minutes: it.minutes, start: at, taskId: it.taskId });
+    flexible.push({ id: newBlockId(), title: it.title, kind: it.kind ?? 'work', minutes: it.minutes, start: at, taskId: it.taskId, ...(it.icon ? { icon: it.icon } : {}) });
     at += it.minutes * MIN;
     if (i < items.length - 1 && breakMin > 0 && it.minutes >= 25) {
       flexible.push({ id: newBlockId(), title: '', kind: 'break', minutes: breakMin, start: at });

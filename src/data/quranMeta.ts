@@ -41,6 +41,83 @@ export const RECITERS = [
     id: 'abdulrahman-sudais',
     name: 'عبدالرحمن السديس',
     url: 'https://cdn.mp3quran.net/audio/abdulrahman-sudais/r1/'
+  },
+  {
+    id: 'abubakr-shatri',
+    name: 'أبو بكر الشاطري',
+    url: 'https://cdn.mp3quran.net/audio/abubakr-shatri/r1/'
+  },
+  {
+    id: 'ahmad-ajmi',
+    name: 'أحمد بن علي العجمي',
+    url: 'https://cdn.mp3quran.net/audio/ahmad-ajmi/r1/'
+  },
+  {
+    id: 'saad-ghamdi',
+    name: 'سعد الغامدي',
+    url: 'https://cdn.mp3quran.net/audio/saad-ghamdi/r1/'
+  },
+  {
+    id: 'saud-shuraim',
+    name: 'سعود الشريم',
+    url: 'https://cdn.mp3quran.net/audio/saud-shuraim/r1/'
+  },
+  {
+    id: 'abdullah-basfar',
+    name: 'عبدالله بصفر',
+    url: 'https://cdn.mp3quran.net/audio/abdullah-basfar/r1/'
+  },
+  {
+    id: 'abdullah-juhani',
+    name: 'عبدالله عواد الجهني',
+    url: 'https://cdn.mp3quran.net/audio/abdullah-juhani/r1/'
+  },
+  {
+    id: 'ali-hudhaifi',
+    name: 'علي بن عبدالرحمن الحذيفي',
+    url: 'https://cdn.mp3quran.net/audio/ali-hudhaifi/r1/'
+  },
+  {
+    id: 'ali-jaber',
+    name: 'علي جابر',
+    url: 'https://cdn.mp3quran.net/audio/ali-jaber/r1/'
+  },
+  {
+    id: 'nasser-qatami',
+    name: 'ناصر القطامي',
+    url: 'https://cdn.mp3quran.net/audio/nasser-qatami/r1/'
+  },
+  {
+    id: 'muhammad-tablawi',
+    name: 'محمد الطبلاوي',
+    url: 'https://cdn.mp3quran.net/audio/muhammad-tablawi/r1/'
+  },
+  {
+    id: 'muhammad-ayyub',
+    name: 'محمد أيوب',
+    url: 'https://cdn.mp3quran.net/audio/muhammad-ayyub/r1/'
+  },
+  {
+    id: 'mahmoud-banna',
+    name: 'محمود علي البنا',
+    url: 'https://cdn.mp3quran.net/audio/mahmoud-banna/r1/'
+  },
+  {
+    id: 'raad-kurdi',
+    name: 'رعد محمد الكردي',
+    url: 'https://cdn.mp3quran.net/audio/raad-kurdi/r1/'
   }
 ];
 export const AUDIO_HOST = 'https://cdn.mp3quran.net';
+
+/** أوراق العرض: كل صفحة من المصحف، وتنقسم حيث تبدأ سورة، فلا تجتمع سورتان في ورقة. end لا يدخل */
+export const SHEETS: Array<{ page: number; start: number; end: number }> = PAGE_START.flatMap((start, page) => {
+  const end = PAGE_START[page + 1] ?? TOTAL_AYAT;
+  const cuts = [start, ...SURAH_START.filter((a) => a > start && a < end), end];
+  return cuts.slice(0, -1).map((a, i) => ({ page, start: a, end: cuts[i + 1] }));
+});
+export const sheetOf = (ayah: number): number => {
+  let i = SHEETS.length - 1;
+  while (SHEETS[i].start > ayah) i--;
+  return i;
+};

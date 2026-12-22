@@ -47,13 +47,14 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from pydantic import BaseModel
 from starlette.datastructures import MutableHeaders
 
+from dialect import Lexicon, correct, drop_phantoms
 from task_parser import parse_tasks
 
 # ============================================================
 # الإعدادات
 # ============================================================
 
-VERSION = "1.2.0"
+VERSION = "1.3.0"
 HERE = Path(__file__).resolve().parent
 # ملفات المستخدم (الوارد، الموديلات، المفاتيح) — نسخة التثبيت تحطها خارج مجلد البرنامج
 DATA_DIR = Path(os.environ.get("FT_DATA_DIR", HERE)).resolve()
@@ -102,15 +103,9 @@ MAX_AUDIO_BYTES = 60 * 1024**2
 INDEX_LIMIT = 300
 PHONE_ONLINE_WINDOW_S = 20
 
-# نص تمهيدي يوجّه Whisper لمصطلحات المونتاج العربية والإنجليزية واللهجة العراقية
-WHISPER_INITIAL_PROMPT = (
-    "مهام مونتاج اليوم: أول شي التقطيع الأولي والفرز، وبعدين الفاينل كت، وراها التلوين والكلر كريدنك "
-    "والـ LUT، المكساج والمؤثرات الصوتية SFX وتنظيف النويز، الموشن كرافيك بالأفتر إفكتس After Effects، "
-    "الكيفريم Keyframe والتراكنك Tracking والروتو Roto والكروما Chroma Key والماسك Mask والموشن بلير Motion Blur، "
-    "الانترو واللوقو والتايتلات والـ Lower Third والكابشن، البريمير Premiere Pro، دافينشي ريزولف DaVinci Resolve، "
-    "كاب كت CapCut، السيكوانس Sequence والتايم لاين Timeline، الـ B-Roll، الرندر والتصدير Export والتسليم. "
-    "لازم أخلص نص ساعة، ربع ساعة، ساعتين، عشرين دقيقة."
-)
+# لا نص تمهيدي لـ Whisper: كان يكتب كلماته في التسجيلات القصيرة وإن لم تُقل. القاموس يصحح بعد التفريغ بدلاً عنه
+LEXICON_FILE = HERE / "lexicon.txt"
+CPU_FIX_SEGMENTS = 2
 
 IMAGE_EXT = {".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp", ".heic", ".heif", ".tif", ".tiff", ".avif"}
 VIDEO_EXT = {".mp4", ".mov", ".m4v", ".mkv", ".webm", ".avi", ".3gp", ".mts", ".m2ts"}
@@ -324,7 +319,7 @@ class WhisperEngine:
                     log.warning("CUDA غير متاح لـ Whisper (%s) — تحويل تلقائي للمعالج CPU/int8", err)
         raise last_err or RuntimeError("unknown")
 
-    def transcribe(self, audio_path: str, name: str) -> dict[str, Any]:
+    def transcribe(self, audio_path: str, name: str, words: tuple[str, ...] = ()) -> dict[str, Any]:
         if not self.available:
             raise ModelNotReady(self.error or "faster-whisper غير مثبت")
         if name not in ALLOWED_MODELS:
@@ -337,7 +332,7 @@ class WhisperEngine:
                 )
             # نموذج آخر محمّل حالياً: نستخدمه الآن والمطلوب يتحمّل بالخلفية
         try:
-            return self._run(audio_path)
+            return self._run(audio_path, words)
         except RuntimeError as err:
             # مكتبات CUDA ناقصة تظهر غالباً عند أول تفريغ (cublas64_12.dll...) ⇒ نعيد على المعالج
             if self.device != "cuda":
@@ -350,7 +345,7 @@ class WhisperEngine:
             finally:
                 with self._state:
                     self.loading = None
-            return self._run(audio_path)
+            return self._run(audio_path, words)
 
     def _language(self, audio: Any) -> str:
         """عربي أو إنجليزي فقط. العربي هو الأصل (كلام مخلوط بمصطلحات)، والإنجليزي إذا كان واضح."""
@@ -362,7 +357,42 @@ class WhisperEngine:
             log.warning("تعذر كشف اللغة — نعتبرها عربي", exc_info=True)
             return "ar"
 
-    def _run(self, audio_path: str) -> dict[str, Any]:
+    def _scorer(self, audio: Any, language: str) -> Any:
+        """يعيد سماع المقطع نفسه ويعطي كل نص درجة موافقته للصوت (لوغاريتم الاحتمال)."""
+        import numpy as np
+        from faster_whisper.audio import pad_or_trim
+        from faster_whisper.tokenizer import Tokenizer
+
+        features = self.model.feature_extractor(audio)[:, :3000]
+        encoded = self.model.encode(pad_or_trim(features))
+        tokenizer = Tokenizer(self.model.hf_tokenizer, True, task="transcribe", language=language)
+
+        def score(texts: list[str]) -> list[float]:
+            return [
+                float(np.sum(np.log(np.maximum(self.model.model.align(encoded, tokenizer.sot_sequence, [tokenizer.encode(" " + t)], features.shape[-1])[0].text_token_probs, 1e-9))))
+                for t in texts
+            ]
+
+        return score
+
+    def _clean(self, audio: Any, segments: list[Any], language: str, words: tuple[str, ...]) -> str:
+        """تصحيح كلمة بكلمة من القاموس وكلمات المستخدم. أي عطل هنا يُبقي نص Whisper كما هو."""
+        lexicon = Lexicon.load(LEXICON_FILE, words)
+        # shortcut: على المعالج نصحح التسجيل القصير فقط (إعادة السماع بطيئة)، يُرفع إذا صار أسرع
+        fix = language == "ar" and (self.device == "cuda" or len(segments) <= CPU_FIX_SEGMENTS)
+        out = []
+        for seg in segments:
+            text = drop_phantoms(seg.text.strip())
+            if fix and text:
+                try:
+                    piece = audio[int(max(0.0, seg.start - 0.2) * 16000) : int((seg.end + 0.3) * 16000)]
+                    text = correct(text, lexicon, self._scorer(piece, language))
+                except Exception:
+                    log.warning("تعذر تصحيح مقطع — يبقى كما كُتب", exc_info=True)
+            out.append(text)
+        return " ".join(t for t in out if t)
+
+    def _run(self, audio_path: str, words: tuple[str, ...] = ()) -> dict[str, Any]:
         audio = decode_audio(audio_path)
         if audio.size < 1600:
             raise ValueError("التسجيل فارغ أو قصير جداً")
@@ -377,9 +407,10 @@ class WhisperEngine:
                 vad_filter=True,
                 vad_parameters={"min_silence_duration_ms": 500},
                 condition_on_previous_text=False,
-                initial_prompt=WHISPER_INITIAL_PROMPT if language == "ar" else None,
             )
-            text = " ".join(seg.text.strip() for seg in segments).strip()
+            # مقطع يشكّ النموذج نفسه أنه بلا كلام
+            heard = [s for s in segments if not (s.no_speech_prob > 0.6 and s.avg_logprob < -0.8)]
+            text = self._clean(audio, heard, language, words)
             return {
                 "text": text,
                 "language": info.language,
@@ -720,6 +751,7 @@ async def transcribe_and_parse(
     request: Request,
     audio: UploadFile = File(...),
     parse: bool = Query(default=True),
+    words: str = Form(default=""),
     x_frametimer_whisper_model: Optional[str] = Header(default=None),
     x_frametimer_llm_key: Optional[str] = Header(default=None),
 ):
@@ -742,7 +774,7 @@ async def transcribe_and_parse(
 
         model = x_frametimer_whisper_model if x_frametimer_whisper_model in ALLOWED_MODELS else (ENGINE.name or DEFAULT_MODEL)
         try:
-            result = await run_in_threadpool(ENGINE.transcribe, tmp.name, model)
+            result = await run_in_threadpool(ENGINE.transcribe, tmp.name, model, tuple(words[:6000].split()[:400]))
         except ModelNotReady as err:
             raise HTTPException(503, str(err)) from err
         except Exception as err:

@@ -6,7 +6,7 @@ import type { SkinId } from '@/types/app';
  * skin هنا هو السكين المعروض الآن (يضبطه useGamificationStore عند التفعيل).
  */
 
-export type Page = 'plan' | 'me' | 'faith' | 'daily' | 'album' | 'timer' | 'tasks' | 'assistant' | 'calm' | 'paper' | 'rewards' | 'transfer' | 'reports' | 'settings' | 'leaderboard' | 'notebook';
+export type Page = 'plan' | 'me' | 'faith' | 'quran' | 'daily' | 'album' | 'timer' | 'tasks' | 'assistant' | 'calm' | 'paper' | 'rewards' | 'transfer' | 'reports' | 'settings' | 'leaderboard' | 'notebook' | 'money' | 'notes' | 'achievements' | 'games';
 export type SettingsSection = 'general' | 'look' | 'about' | 'assistant' | 'timer' | 'breaks' | 'alarm' | 'lock' | 'reminders' | 'server' | 'shortcuts' | 'data';
 export type AppModal = 'shop' | 'breathing' | 'voice' | 'sounds' | 'palette' | null;
 

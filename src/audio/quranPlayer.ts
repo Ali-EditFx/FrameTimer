@@ -40,6 +40,19 @@ const TIMING_READ: Record<string, number> = {
   'maher-muaiqly': 102,
   'yasser-dosari': 92,
   'abdulrahman-sudais': 54,
+  'abubakr-shatri': 4,
+  'ahmad-ajmi': 5,
+  'saad-ghamdi': 30,
+  'saud-shuraim': 31,
+  'abdullah-basfar': 60,
+  'abdullah-juhani': 62,
+  'ali-hudhaifi': 74,
+  'ali-jaber': 76,
+  'nasser-qatami': 86,
+  'muhammad-tablawi': 106,
+  'muhammad-ayyub': 109,
+  'mahmoud-banna': 121,
+  'raad-kurdi': 221,
 };
 /** بدايات الآيات بالمللي ثانية للسورة الجارية */
 let timing: { ayah: number; start: number }[] = [];

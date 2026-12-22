@@ -22,7 +22,8 @@ import {
   Volume2,
   X, Undo2 } from 'lucide-react';
 import type { AlarmToneId, AmbientSoundId, LogoId, PointReason, ShopCategory, ShopItem, TimerStyleId } from '@/types/app';
-import { itemsOf } from '@/data/shopItems';
+import { EQUIP_SLOT, itemsOf } from '@/data/shopItems';
+import { Avatar, TitleTag } from '@/components/PlayerBadge';
 import { LogoMark } from '@/components/brand/LogoMarks';
 import { previewAlarm, stopAlarm } from '@/audio/alarmEngine';
 import { isChannelPlaying, setChannelPlaying } from '@/audio/noiseEngine';
@@ -40,10 +41,12 @@ import {
 import { EMERGENCY_EXIT_PENALTY_POINTS, VIOLATION_PENALTY_POINTS } from '@/data/focusDefaults';
 import { tr } from '@/lib/i18n';
 
-type ShopTab = 'skin' | 'logo' | 'timer_style' | 'sounds' | 'log';
+type ShopTab = 'skin' | 'title' | 'frame' | 'logo' | 'timer_style' | 'sounds' | 'log';
 
 const TABS: Array<{ id: ShopTab; label: string }> = [
   { id: 'skin', label: tr('السكينات') },
+  { id: 'title', label: tr('الألقاب') },
+  { id: 'frame', label: tr('الإطارات') },
   { id: 'logo', label: tr('اللوغوات') },
   { id: 'timer_style', label: tr('المؤقت') },
   { id: 'sounds', label: tr('الأصوات') },
@@ -179,12 +182,8 @@ function ItemCard({ item, onPreviewSkin }: { item: ShopItem; onPreviewSkin(id: s
   const points = useGamificationStore((s) => s.points);
   const owned = useGamificationStore((s) => item.price === 0 || s.unlockedItemIds.includes(item.id));
   const equipped = useGamificationStore((s) => {
-    const e = s.equipped;
-    if (item.category === 'skin') return e.skin === item.value;
-    if (item.category === 'logo') return e.logo === item.value;
-    if (item.category === 'timer_style') return e.timerStyle === item.value;
-    if (item.category === 'alarm') return e.alarmTone === item.value;
-    return false;
+    const slot = EQUIP_SLOT[item.category];
+    return !!slot && s.equipped[slot] === item.value;
   });
   const buy = useGamificationStore((s) => s.buy);
   const equip = useGamificationStore((s) => s.equip);
@@ -200,6 +199,18 @@ function ItemCard({ item, onPreviewSkin }: { item: ShopItem; onPreviewSkin(id: s
       </div>
     );
   else if (item.category === 'timer_style') preview = <TimerStylePreview value={item.value as TimerStyleId} />;
+  else if (item.category === 'title')
+    preview = (
+      <div className="ft-inset grid h-24 place-items-center px-2 text-center" aria-hidden>
+        <TitleTag value={item.value} />
+      </div>
+    );
+  else if (item.category === 'frame')
+    preview = (
+      <div className="ft-inset grid h-24 place-items-center" aria-hidden>
+        <Avatar src={null} size={56} frame={item.value} />
+      </div>
+    );
   else preview = <SoundPreview item={item} owned={owned} />;
 
   const onBuy = () => {

@@ -29,6 +29,9 @@ interface AssistantState {
   /** يشغّل الموديل أول ما تفتح صفحة المساعد أو التهدئة */
   autoStart: boolean;
   busy: Thread | null;
+  /** ما يفعله المساعد الآن (شريط التقدم). pct = null حين لا تُعرف النسبة */
+  work: { label: string; pct: number | null } | null;
+  setWork(w: AssistantState['work']): void;
 
   push(thread: Thread, msg: ChatMsg): void;
   patch(thread: Thread, id: ID, p: Partial<ChatMsg>): void;
@@ -50,6 +53,8 @@ export const useAssistantStore = create<AssistantState>()(
       setModelPath: (modelPath) => set({ modelPath }),
       autoStart: true,
       busy: null,
+      work: null,
+      setWork: (work) => set({ work }),
 
       push: (thread, msg) => set((s) => ({ threads: { ...s.threads, [thread]: [...s.threads[thread], msg].slice(-MAX_MESSAGES) } })),
       patch: (thread, id, p) => set((s) => ({ threads: { ...s.threads, [thread]: s.threads[thread].map((m) => (m.id === id ? { ...m, ...p } : m)) } })),
@@ -62,7 +67,7 @@ export const useAssistantStore = create<AssistantState>()(
       setMemory: (memory) => set({ memory: memory.map((m) => m.trim()).filter(Boolean).slice(-MAX_MEMORY) }),
       setFolders: (folders) => set({ folders }),
       setAutoStart: (autoStart) => set({ autoStart }),
-      setBusy: (busy) => set({ busy }),
+      setBusy: (busy) => set({ busy, work: null }),
     }),
     {
       name: 'ft-assistant-v1',

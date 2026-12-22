@@ -4,13 +4,17 @@
  * الإضافة: لصق Ctrl+V للخانة المحددة، سحب، اختيار ملف، أو لقطة شاشة.
  */
 import { useEffect, useRef, useState } from 'react';
-import { AudioLines, Camera, CheckCircle2, ChevronLeft, ChevronRight, Clapperboard, ClipboardPaste, FolderPlus, ImagePlus, Images, Music, Palette, PauseCircle, Rows3, Sparkles, Trash2, type LucideIcon } from 'lucide-react';
+import { AudioLines, BookImage, Box, Camera, CheckCircle2, ChevronLeft, ChevronRight, Clapperboard, ClipboardPaste, FolderPlus, ImagePlus, Images, Library, Minus, Music, NotebookPen, Palette, PauseCircle, Plus, RotateCw, Rows3, Sparkles, Trash2, type LucideIcon } from 'lucide-react';
 import { DictateButton, joinText } from '@/components/DictateButton';
 import { Empty, imageUrl, Modal, PageHeader, Pills } from '@/components/ui';
 import { ft } from '@/lib/bridge';
 import { formatDateTime } from '@/lib/format';
 import { k, lang, tr } from '@/lib/i18n';
+import { isList } from '@/lib/spaces';
 import { toJpeg } from '@/lib/toJpeg';
+import { transit } from '@/lib/transition';
+import { shownSpaces, spaceIdOf, useSpaceStore } from '@/store/useSpaceStore';
+import type { EditorProject } from '@/types/app';
 import { MAX_SHOTS, useAlbumStore, type AlbumSlot, type Shot } from '@/store/useAlbumStore';
 import { useAppStore } from '@/store/useAppStore';
 import { selectActiveProject, useProjectStore } from '@/store/useProjectStore';
@@ -40,15 +44,21 @@ const SECTIONS: Array<{ id: string; label: string; icon: LucideIcon; slots: Albu
   { id: 'color', label: k('الكاميرا والألوان'), icon: Palette, slots: ['color_before', 'color_after'] },
   { id: 'timeline', label: k('التايم لاين'), icon: Rows3, slots: ['timeline'] },
   { id: 'stopped', label: k('أين توقفت'), icon: PauseCircle, slots: ['stopped'] },
+  { id: 'notes', label: k('ملاحظات'), icon: NotebookPen, slots: [] },
 ];
+/** غير المونتاج: أقسامه عامة، وما فيه صور يبقى ظاهراً */
+const GENERAL = ['cut', 'timeline', 'stopped', 'notes'];
+const turned = (s: Shot): React.CSSProperties | undefined => (s.rot ? { transform: `rotate(${s.rot}deg)${s.rot % 180 ? ' scale(.5625)' : ''}` } : undefined);
 
 function Compare({ a, b }: { a: Shot; b: Shot }) {
   const [at, setAt] = useState(50);
   return (
     <div className="flex flex-col gap-2" dir="ltr">
       <div className="bg-well relative aspect-video w-full overflow-hidden rounded-xl">
-        <img src={imageUrl(b.file)} alt={tr('بعد')} className="absolute inset-0 h-full w-full object-contain" />
-        <img src={imageUrl(a.file)} alt={tr('قبل')} className="bg-well absolute inset-0 h-full w-full object-contain" style={{ clipPath: `inset(0 ${100 - at}% 0 0)` }} />
+        <img src={imageUrl(b.file)} alt={tr('بعد')} className="absolute inset-0 h-full w-full object-contain" style={turned(b)} />
+        <span className="bg-well absolute inset-0" style={{ clipPath: `inset(0 ${100 - at}% 0 0)` }}>
+          <img src={imageUrl(a.file)} alt={tr('قبل')} className="h-full w-full object-contain" style={turned(a)} />
+        </span>
         <span className="pointer-events-none absolute inset-y-0 w-0.5 bg-white shadow-[0_0_6px_rgba(0,0,0,.6)]" style={{ left: `${at}%` }} />
         <input type="range" min={0} max={100} value={at} aria-label={tr('حرّك للمقارنة')} onChange={(e) => setAt(Number(e.target.value))} className="absolute inset-0 h-full w-full cursor-ew-resize opacity-0" />
       </div>
@@ -61,7 +71,7 @@ function Compare({ a, b }: { a: Shot; b: Shot }) {
 }
 
 /** رزمة صور: الحالية بالأمام والأقدم خلفها بميلان ثلاثي الأبعاد */
-function Deck({ slot, shots, selected, onSelect, onFiles, onCapture, onOpen }: { slot: AlbumSlot; shots: Shot[]; selected: boolean; onSelect(): void; onFiles(f: File[]): void; onCapture(): void; onOpen(s: Shot): void }) {
+function Deck({ slot, shots, selected, onSelect, onFiles, onCapture, onOpen, deep }: { deep: boolean; slot: AlbumSlot; shots: Shot[]; selected: boolean; onSelect(): void; onFiles(f: File[]): void; onCapture(): void; onOpen(s: Shot): void }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
   const [idx, setIdx] = useState(0);
@@ -75,7 +85,7 @@ function Deck({ slot, shots, selected, onSelect, onFiles, onCapture, onOpen }: {
   return (
     <section
       aria-label={tr(info.label)}
-      className={`ft-glass flex min-w-0 flex-col gap-3 p-4 transition ${selected || over ? 'ring-accent ring-2' : ''}`}
+      className={`flex min-w-0 flex-1 flex-col gap-3 rounded-xl p-4 transition ${selected || over ? 'ring-accent ring-2 ring-inset' : ''}`}
       onClick={onSelect}
       onDragOver={(e) => (e.preventDefault(), setOver(true))}
       onDragLeave={() => setOver(false)}
@@ -101,7 +111,7 @@ function Deck({ slot, shots, selected, onSelect, onFiles, onCapture, onOpen }: {
         <div className="relative aspect-video w-full" style={{ perspective: 1200 }}>
           {shots
             .map((s, j) => ({ s, d: (j - i + n) % n }))
-            .filter((x) => x.d < 4)
+            .filter((x) => x.d < (deep ? 4 : 1))
             .map(({ s, d }) => (
               <button
                 key={s.id}
@@ -117,7 +127,7 @@ function Deck({ slot, shots, selected, onSelect, onFiles, onCapture, onOpen }: {
                 aria-label={tr('افتح الصورة وملاحظاتها')}
                 tabIndex={d ? -1 : 0}
               >
-                <img src={imageUrl(s.file)} alt="" loading="lazy" className="h-full w-full object-contain" />
+                <img src={imageUrl(s.file)} alt="" loading="lazy" className="h-full w-full object-contain" style={turned(s)} />
               </button>
             ))}
           {n > 1 && (
@@ -146,6 +156,109 @@ function Deck({ slot, shots, selected, onSelect, onFiles, onCapture, onOpen }: {
   );
 }
 
+/** تكبير بالعجلة أو الأزرار، وسحب للتحريك */
+function ZoomImage({ shot }: { shot: Shot }) {
+  const [z, setZ] = useState(1);
+  const [at, setAt] = useState({ x: 0, y: 0 });
+  const drag = useRef<{ x: number; y: number } | null>(null);
+  const zoom = (next: number) => {
+    const v = Math.min(6, Math.max(1, next));
+    setZ(v);
+    if (v === 1) setAt({ x: 0, y: 0 });
+  };
+  return (
+    <div
+      className="bg-well relative h-[55vh] w-full touch-none overflow-hidden rounded-lg"
+      onWheel={(e) => zoom(z * (e.deltaY < 0 ? 1.2 : 1 / 1.2))}
+      onPointerDown={(e) => {
+        if (z === 1 || (e.target as HTMLElement).closest('button')) return;
+        drag.current = { x: e.clientX - at.x, y: e.clientY - at.y };
+        e.currentTarget.setPointerCapture(e.pointerId);
+      }}
+      onPointerMove={(e) => drag.current && setAt({ x: e.clientX - drag.current.x, y: e.clientY - drag.current.y })}
+      onPointerUp={() => (drag.current = null)}
+      onDoubleClick={() => zoom(z > 1 ? 1 : 2.5)}
+      style={{ cursor: z > 1 ? 'grab' : 'zoom-in' }}
+    >
+      <div className="h-full w-full" style={{ transform: `translate(${at.x}px, ${at.y}px) scale(${z})` }}>
+        <img src={imageUrl(shot.file)} alt="" draggable={false} className="h-full w-full object-contain" style={turned(shot)} />
+      </div>
+      <div className="absolute end-2 bottom-2 flex items-center gap-1 rounded-full bg-black/60 p-1 text-white">
+        <button type="button" className="grid h-7 w-7 place-items-center rounded-full hover:bg-white/20" aria-label={tr('تصغير')} onClick={() => zoom(z / 1.4)}><Minus size={14} /></button>
+        <span className="ft-mono w-11 text-center text-[12px]">{Math.round(z * 100)}%</span>
+        <button type="button" className="grid h-7 w-7 place-items-center rounded-full hover:bg-white/20" aria-label={tr('تكبير')} onClick={() => zoom(z * 1.4)}><Plus size={14} /></button>
+        <button type="button" className="grid h-7 w-7 place-items-center rounded-full hover:bg-white/20" aria-label={tr('تدوير')} title={tr('تدوير')} onClick={() => useAlbumStore.getState().patch(shot.id, { rot: ((shot.rot ?? 0) + 90) % 360 })}><RotateCw size={14} /></button>
+      </div>
+    </div>
+  );
+}
+
+/** الرف: كل مشروع كتاب، ينفتح غلافه عند المرور ويظهر آخر ما فيه */
+function Shelf({ list, shots, onOpen }: { list: EditorProject[]; shots: Shot[]; onOpen(id: string): void }) {
+  const { deep, size } = useAlbumStore();
+  const spaces = useSpaceStore((s) => s.spaces);
+  return (
+    <div className="ft-shelf ft-stagger" data-flat={!deep} style={{ '--z': size } as React.CSSProperties}>
+      {list.map((p) => {
+        const mine = shots.filter((s) => s.projectId === p.id);
+        const last = mine[0];
+        const cover = p.cover ?? (mine.find((s) => s.slot === 'after') ?? last)?.file;
+        return (
+          <button key={p.id} type="button" className="ft-book" style={{ '--c': p.color ?? spaces.find((s) => s.id === spaceIdOf(p))?.color ?? 'var(--ft-accent)' } as React.CSSProperties} onClick={() => onOpen(p.id)}>
+            <span className="ft-book-body">
+              <span className="ft-book-page">{last ? <img src={imageUrl(last.file)} alt="" loading="lazy" /> : <span className="p-3 text-center text-[12px]">{tr('صفحات تنتظر صورك')}</span>}</span>
+              <span className="ft-book-cover">
+                {cover ? <img src={imageUrl(cover)} alt="" loading="lazy" /> : <BookImage size={40} strokeWidth={1.4} className="opacity-70" />}
+                <span className="ft-book-title" dir="auto">{p.name}</span>
+              </span>
+              <span className="ft-book-spine" />
+            </span>
+            <span className="flex w-full items-center gap-1.5 text-[12.5px]">
+              {p.completedAt && <CheckCircle2 size={13} className="text-ok shrink-0" />}
+              <span className="text-muted">{mine.length ? tr('الصور: {0}', mine.length) : tr('فارغ')}</span>
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** ملاحظات المشروع، وكل ما كُتب على صوره في مكان واحد */
+function NotesPages({ project, shots, onOpen }: { project: EditorProject; shots: Shot[]; onOpen(id: string): void }) {
+  const save = (description: string) => useProjectStore.getState().patchProject(project.id, { description: description.slice(0, 4000) });
+  const written = shots.filter((s) => s.note || s.title);
+  return (
+    <>
+      <div className="ft-leaf flex flex-col gap-2 p-5" style={{ viewTransitionName: 'ft-leaf-right' }}>
+        <span className="text-[15px] font-semibold">{tr('ملاحظات المشروع')}</span>
+        <textarea className="ft-ruled min-h-72 flex-1" dir="auto" value={project.description ?? ''} placeholder={tr('اكتب الفكرة، المراجع، أو ما تعلمته من هذا المشروع…')} aria-label={tr('ملاحظات المشروع')} onChange={(e) => save(e.target.value)} />
+        <DictateButton onText={(t) => save(joinText(project.description ?? '', t))} />
+      </div>
+      <div className="ft-leaf flex flex-col gap-2 p-5" style={{ viewTransitionName: 'ft-leaf-left' }}>
+        <span className="text-[15px] font-semibold">{tr('ما كتبته على الصور')}</span>
+        {written.length ? (
+          <ul className="flex max-h-[420px] flex-col gap-1 overflow-y-auto">
+            {written.map((s) => (
+              <li key={s.id}>
+                <button type="button" className="hover:bg-hover flex w-full items-center gap-3 rounded-lg p-2 text-start" onClick={() => onOpen(s.id)}>
+                  <img src={imageUrl(s.file)} alt="" loading="lazy" className="h-12 w-20 shrink-0 rounded-md object-cover" />
+                  <span className="min-w-0 flex-1">
+                    <span className="text-faint block text-[11.5px]">{slotLabel(s.slot)}</span>
+                    <span className="line-clamp-2 text-[13px]" dir="auto">{[s.title, s.note].filter(Boolean).join(' — ')}</span>
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-muted text-[13px] leading-relaxed">{tr('اضغط أي صورة واكتب ملاحظتها، فتجتمع هنا.')}</p>
+        )}
+      </div>
+    </>
+  );
+}
+
 export function AlbumPage() {
   const projects = useProjectStore((s) => s.projects);
   const project = useProjectStore(selectActiveProject);
@@ -154,6 +267,9 @@ export function AlbumPage() {
   const shots = useAlbumStore((s) => s.shots);
   const { add, setNote, patch, remove } = useAlbumStore.getState();
   const notify = useAppStore((s) => s.notify);
+  const { deep, size, setView: setLook } = useAlbumStore();
+  const spaces = shownSpaces(useSpaceStore());
+  const [shelf, setShelf] = useState(true);
   const [view, setView] = useState<'all' | 'compare'>('all');
   const [section, setSection] = useState('cut');
   const [slot, setSlot] = useState<AlbumSlot>('before');
@@ -163,7 +279,18 @@ export function AlbumPage() {
   const of = (id: AlbumSlot) => mine.filter((s) => s.slot === id);
   const opened = mine.find((s) => s.id === openId);
   const sec = SECTIONS.find((x) => x.id === section)!;
-  useEffect(() => setSlot(sec.slots[0]), [section]);
+  const sections = SECTIONS.filter((x) => (project?.kind ?? 'edit') === 'edit' || GENERAL.includes(x.id) || x.slots.some((s) => of(s).length));
+  useEffect(() => void (sec.slots[0] && setSlot(sec.slots[0])), [section]);
+  useEffect(() => void (sections.some((x) => x.id === section) || setSection('cut')), [project?.id]);
+  const turn = (id: string) => {
+    if (id === section) return;
+    const next = SECTIONS.findIndex((x) => x.id === id) > SECTIONS.findIndex((x) => x.id === section);
+    if (deep && view === 'all') transit(next ? 'leaf-next' : 'leaf-prev', () => setSection(id));
+    else setSection(id);
+  };
+  const flip = (open: string | null) => transit(open ? 'book-open' : 'book-close', () => (open && setActive(open), setShelf(!open)));
+  const books = projects.filter((p) => !p.archived && !isList(p) && spaces.some((s) => s.id === spaceIdOf(p))).sort((x, y) => (y.lastOpenedAt ?? y.createdAt) - (x.lastOpenedAt ?? x.createdAt));
+  const inBook = !shelf && !!project;
 
   /** يرجع معرّف الصورة إذا حُفظت. quiet = ضمن دفعة */
   const save = async (src: string, target: AlbumSlot, title = '', quiet = false): Promise<string | null> => {
@@ -207,13 +334,13 @@ export function AlbumPage() {
   useEffect(() => {
     const onPaste = (e: ClipboardEvent) => {
       const files = [...(e.clipboardData?.files ?? [])].filter((x) => x.type.startsWith('image/'));
-      if (!files.length) return;
+      if (!files.length || shelf) return;
       e.preventDefault();
       void fromFiles(files, slot);
     };
     window.addEventListener('paste', onPaste);
     return () => window.removeEventListener('paste', onPaste);
-  }, [slot, project?.id]);
+  }, [slot, project?.id, shelf]);
 
   const pairs = SECTIONS.filter((x) => x.slots.length === 2);
   const cmp = pairs.find((x) => x.id === section) ?? pairs[0];
@@ -227,38 +354,56 @@ export function AlbumPage() {
 
   return (
     <div className="ft-page flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
-      <PageHeader title={tr('ألبوم المشروع')} subtitle={project ? tr('{0} من {1} صورة', mine.length, MAX_SHOTS) : tr('كيف بدأ، وكيف أصبح، وأين توقفت')}>
-        <select className="ft-input w-56!" value={project?.id ?? ''} aria-label={tr('المشروع')} onChange={(e) => setActive(e.target.value || null)}>
+      <PageHeader title={tr('ألبوم المشروع')} subtitle={inBook ? tr('الصور: {0} من {1}', mine.length, MAX_SHOTS) : tr('كل مشروع كتاب: كيف بدأ، وكيف أصبح، وأين توقفت')}>
+        <div className="flex items-center gap-1">
+          <button type="button" className="ft-btn ft-btn-ghost ft-icon-btn" aria-label={tr('تصغير')} title={tr('تصغير')} disabled={size <= 0.7} onClick={() => setLook({ size: size - 0.15 })}>
+            <Minus size={15} />
+          </button>
+          <button type="button" className="ft-btn ft-btn-ghost ft-icon-btn" aria-label={tr('تكبير')} title={tr('تكبير')} disabled={size >= 1.8} onClick={() => setLook({ size: size + 0.15 })}>
+            <Plus size={15} />
+          </button>
+          <button type="button" className="ft-btn" aria-pressed={deep} title={tr('شكل ثلاثي الأبعاد')} onClick={() => setLook({ deep: !deep })}>
+            <Box size={15} className={deep ? 'text-accent' : ''} />
+            {deep ? tr('ثلاثي الأبعاد') : tr('مسطّح')}
+          </button>
+        </div>
+        {inBook && (
+          <button type="button" className="ft-btn" onClick={() => flip(null)}>
+            <Library size={15} />
+            {tr('الرف')}
+          </button>
+        )}
+        {inBook && <select className="ft-input w-56!" value={project?.id ?? ''} aria-label={tr('المشروع')} onChange={(e) => setActive(e.target.value || null)}>
           {!project && <option value="">{tr('— اختر —')}</option>}
-          {projects.map((x) => (
+          {books.map((x) => (
             <option key={x.id} value={x.id}>
               {x.completedAt ? '✓ ' : ''}
               {x.name}
             </option>
           ))}
-        </select>
-        {project && (
+        </select>}
+        {inBook && (
           <button type="button" className={`ft-btn ${project.completedAt ? 'ft-btn-primary' : ''}`} onClick={toggleDone} aria-pressed={!!project.completedAt}>
             <CheckCircle2 size={15} />
             {project.completedAt ? tr('مكتمل') : tr('اكتمل المشروع')}
           </button>
         )}
-        <Pills<'all' | 'compare'> label={tr('العرض')} value={view} onChange={setView} options={[{ id: 'all', label: tr('الصور') }, { id: 'compare', label: tr('مقارنة') }]} />
+        {inBook && <Pills<'all' | 'compare'> label={tr('العرض')} value={view} onChange={setView} options={[{ id: 'all', label: tr('الصور') }, { id: 'compare', label: tr('مقارنة') }]} />}
       </PageHeader>
 
-      {!project ? (
-        <Empty icon={<FolderPlus size={26} />} title={tr('اختر مشروعاً')} text={tr('لكل مشروع ألبومه الخاص. أنشئ مشروعاً من صفحة المهام أو اختر واحداً من الأعلى.')} />
+      {!inBook ? (
+        books.length ? <Shelf list={books} shots={shots} onOpen={flip} /> : <Empty icon={<FolderPlus size={26} />} title={tr('رفّك فارغ')} text={tr('لكل مشروع كتاب يحفظ صوره. أنشئ مشروعاً من صفحة المهام ليظهر كتابه هنا.')} />
       ) : (
         <>
           <nav className="flex flex-wrap gap-1.5" aria-label={tr('أقسام الألبوم')}>
-            {SECTIONS.map((x) => {
+            {sections.map((x) => {
               const count = x.slots.reduce((m, s) => m + of(s).length, 0);
               const Icon = x.icon;
               const on = x.id === section;
               return (
-                <button key={x.id} type="button" onClick={() => setSection(x.id)} aria-pressed={on} className={`flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[13px] transition ${on ? 'bg-accent text-white shadow' : 'bg-panel hover:bg-hover text-muted'}`}>
+                <button key={x.id} type="button" onClick={() => turn(x.id)} aria-pressed={on} className={`flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[13px] transition ${on ? 'bg-accent text-accent-fg shadow' : 'bg-panel hover:bg-hover text-muted'}`}>
                   <Icon size={14} />
-                  {tr(x.label)}
+                  {x.id === 'timeline' && project.kind === 'life' ? tr('صور العمل') : tr(x.label)}
                   {count > 0 && <span className={`rounded-full px-1.5 text-[11px] ${on ? 'bg-white/25' : 'bg-hover'}`}>{count}</span>}
                 </button>
               );
@@ -266,10 +411,28 @@ export function AlbumPage() {
           </nav>
           {view === 'all' ? (
             <>
-              <div key={section} className={`grid gap-4 ${sec.slots.length === 2 ? 'grid-cols-2 max-[900px]:grid-cols-1' : 'mx-auto w-full max-w-3xl grid-cols-1'}`} style={{ animation: 'ft-album-in .35s ease-out' }}>
-                {sec.slots.map((s) => (
-                  <Deck key={s} slot={s} shots={of(s)} selected={slot === s} onSelect={() => setSlot(s)} onFiles={(f) => void fromFiles(f, s)} onCapture={() => void capture(s)} onOpen={(x) => setOpenId(x.id)} />
+              <div className="shrink-0 overflow-x-auto">
+              <div className="ft-openbook" data-flat={!deep} style={{ width: `${size * 100}%` }}>
+                {!sec.slots.length && <NotesPages project={project} shots={mine} onOpen={setOpenId} />}
+                {sec.slots.map((s, n) => (
+                  <div key={s} className="ft-leaf flex" style={{ viewTransitionName: n ? 'ft-leaf-left' : 'ft-leaf-right' }}>
+                  <Deck deep={deep} slot={s} shots={of(s)} selected={slot === s} onSelect={() => setSlot(s)} onFiles={(f) => void fromFiles(f, s)} onCapture={() => void capture(s)} onOpen={(x) => setOpenId(x.id)} />
+                  </div>
                 ))}
+                {sec.slots.length === 1 && (
+                  <div className="ft-leaf flex flex-col gap-3 p-5" style={{ viewTransitionName: 'ft-leaf-left' }}>
+                    <span className="text-[15px] font-semibold">{tr('ملاحظات هذه الصفحة')}</span>
+                    {of(sec.slots[0])[0] ? (
+                      <>
+                        <textarea className="ft-ruled min-h-40 flex-1" dir="auto" value={of(sec.slots[0])[0].note} placeholder={tr('اكتب ملاحظة عن آخر صورة…')} aria-label={tr('ملاحظة')} onChange={(e) => setNote(of(sec.slots[0])[0].id, e.target.value)} />
+                        <DictateButton onText={(t) => setNote(of(sec.slots[0])[0].id, joinText(of(sec.slots[0])[0].note, t))} />
+                      </>
+                    ) : (
+                      <p className="text-muted text-[13px] leading-relaxed">{tr('أضف صورة في الصفحة المقابلة، ثم اكتب عنها هنا.')}</p>
+                    )}
+                  </div>
+                )}
+              </div>
               </div>
               <p className="text-faint flex items-center gap-1.5 text-[12px]">
                 <ClipboardPaste size={13} />
@@ -289,11 +452,10 @@ export function AlbumPage() {
           )}
         </>
       )}
-      <style>{'@keyframes ft-album-in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}'}</style>
 
       {opened && (
         <Modal label={slotLabel(opened.slot)} onClose={() => setOpenId(null)} width="max-w-4xl">
-          <img src={imageUrl(opened.file)} alt="" className="bg-well max-h-[55vh] w-full rounded-lg object-contain" />
+          <ZoomImage key={opened.id} shot={opened} />
           <div className="flex gap-2">
             <input className="ft-input flex-1" dir="auto" value={opened.title ?? ''} maxLength={120} placeholder={tr('اسم الصورة')} aria-label={tr('اسم الصورة')} onChange={(e) => patch(opened.id, { title: e.target.value })} />
             <select className="ft-input w-44!" value={opened.slot} aria-label={tr('مكان الصورة')} onChange={(e) => patch(opened.id, { slot: e.target.value as AlbumSlot })}>

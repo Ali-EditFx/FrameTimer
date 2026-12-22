@@ -10,7 +10,7 @@ import { switchLang } from '@/lib/switchLang';
 import { useAppStore } from '@/store/useAppStore';
 import { selectLocked, useFocusLockStore } from '@/store/useFocusLockStore';
 import { useGamificationStore } from '@/store/useGamificationStore';
-import { SpaceSwitch } from '@/pages/TimerPage';
+import { SpaceSwitch } from '@/components/Spaces';
 
 /** آخر سكين غامق قبل التبديل للفاتح */
 let lastDark = 'skin_ember';
@@ -26,7 +26,7 @@ export function TitleBar() {
   const equip = useGamificationStore((s) => s.equip);
   const locked = useFocusLockStore(selectLocked);
   const points = useGamificationStore((s) => s.points);
-  const light = skin === 'paper' || skin === 'sand';
+  const light = ['paper', 'sand', 'sky-day', 'blossom'].includes(skin);
 
   const toggleTheme = () => {
     if (light) equip(lastDark);

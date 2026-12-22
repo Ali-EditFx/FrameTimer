@@ -39,7 +39,7 @@ export function CommandPalette() {
       ...pages.map((p) => ({ label: tr(p.label), hint: tr('صفحة'), run: () => go(p.id) })),
       { label: tr('الإعدادات'), hint: tr('صفحة'), run: () => go('settings') },
       { label: tr('الشكل والتخصيص'), hint: tr('صفحة'), run: () => go('settings', 'look') },
-      ...projects.map((p) => ({ label: p.name, hint: tr('مشروع'), run: () => (useProjectStore.getState().setActiveProject(p.id), go(p.kind === 'life' ? 'daily' : 'tasks')) })),
+      ...projects.map((p) => ({ label: p.name, hint: tr('مشروع'), run: () => (useProjectStore.getState().setActiveProject(p.id), go('tasks')) })),
       ...tasks.filter((t) => t.status !== 'done').map((t) => ({ label: t.title, hint: tr('مهمة'), run: () => (useProjectStore.getState().setActiveProject(t.projectId), useTaskStore.getState().setActiveTask(t.id), go('timer')) })),
       ...undoStack.slice(0, 15).map((u) => ({ label: `${tr('رجّع')}: ${u.text}`, hint: tr('تراجع'), run: () => void useAppStore.getState().undoLast(u.id) })),
     ];

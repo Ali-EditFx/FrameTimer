@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type ComponentType } from 'react';
 
 import { TitleBar } from '@/components/layout/TitleBar';
 import { SideNav } from '@/components/layout/SideNav';
@@ -7,12 +7,15 @@ import { Onboarding } from '@/components/Onboarding';
 import { AppTour } from '@/components/AppTour';
 import { useLifeBridge } from '@/hooks/useLifeBridge';
 import { useLifeStore } from '@/store/useLifeStore';
+import { useUiStore } from '@/store/useUiStore';
 import { useQuranPlayer } from '@/audio/quranPlayer';
+import { Celebration } from '@/components/Celebration';
 import { NoticeToast } from '@/components/common/NoticeToast';
 import { Modal } from '@/components/ui';
 import { VoiceTaskModal } from '@/components/VoiceTaskModal';
 import { SleepCheckIn } from '@/components/SleepCheckIn';
 import { WellbeingLayer } from '@/components/WellbeingWidgets';
+import { AdhanBar } from '@/components/AdhanBar';
 import { AlarmRingingBar, AmbientMixer } from '@/components/AmbientMixer';
 import { BreathingModal } from '@/components/BreathingModal';
 import { FocusShieldOverlay } from '@/components/FocusShieldOverlay';
@@ -34,45 +37,70 @@ import { useShortcutsBridge } from '@/hooks/useShortcutsBridge';
 import { useGamificationBridge } from '@/store/useGamificationStore';
 import { isCleanLockedSession } from '@/store/useFocusLockStore';
 import { useRewardBridge } from '@/store/useRewardStore';
-import { useAppStore } from '@/store/useAppStore';
-import { selectSpace, useProjectStore } from '@/store/useProjectStore';
+import { useAppStore, type Page } from '@/store/useAppStore';
+import { useSpaceStore } from '@/store/useSpaceStore';
+import { ensureSpaces, refreshDaily, syncRoles } from '@/lib/spaces';
 import { ft } from '@/lib/bridge';
+import { transit } from '@/lib/transition';
 import { lang, tr } from '@/lib/i18n';
 
 // صفحات ما تنفتح أول شي ⇒ تتحمل وقت الحاجة حتى يفتح البرنامج أسرع
-const AlbumPage = lazy(() => import('@/pages/AlbumPage').then((m) => ({ default: m.AlbumPage })));
-const PaperPage = lazy(() => import('@/pages/PaperPage').then((m) => ({ default: m.PaperPage })));
-const TransferPage = lazy(() => import('@/pages/TransferPage').then((m) => ({ default: m.TransferPage })));
-const ReportsPage = lazy(() => import('@/pages/ReportsPage').then((m) => ({ default: m.ReportsPage })));
-const SettingsPage = lazy(() => import('@/pages/SettingsPage').then((m) => ({ default: m.SettingsPage })));
-const AssistantPage = lazy(() => import('@/pages/AssistantPage').then((m) => ({ default: m.AssistantPage })));
-const LeaderboardPage = lazy(() => import('@/pages/LeaderboardPage').then((m) => ({ default: m.LeaderboardPage })));
-const NotebookPage = lazy(() => import('@/pages/NotebookPage').then((m) => ({ default: m.NotebookPage })));
-const CalmPage = lazy(() => import('@/pages/CalmPage').then((m) => ({ default: m.CalmPage })));
-
-const PlanPage = lazy(() => import('@/pages/PlanPage').then((m) => ({ default: m.PlanPage })));
-const MePage = lazy(() => import('@/pages/MePage').then((m) => ({ default: m.MePage })));
-const FaithPage = lazy(() => import('@/pages/FaithPage').then((m) => ({ default: m.FaithPage })));
 const QuranBar = lazy(() => import('@/pages/FaithPage').then((m) => ({ default: m.QuranBar })));
-
-const PAGES = {
-  plan: PlanPage,
-  me: MePage,
-  faith: FaithPage,
-  daily: DailyPage,
-  album: AlbumPage,
-  timer: TimerPage,
-  tasks: TasksPage,
-  assistant: AssistantPage,
-  calm: CalmPage,
-  paper: PaperPage,
-  rewards: RewardsPage,
-  transfer: TransferPage,
-  reports: ReportsPage,
-  settings: SettingsPage,
-  leaderboard: LeaderboardPage,
-  notebook: NotebookPage,
+const PAGES: Partial<Record<Page, ComponentType>> = { timer: TimerPage, tasks: TasksPage, daily: DailyPage, rewards: RewardsPage };
+const LOADERS: Partial<Record<Page, () => Promise<ComponentType>>> = {
+  plan: () => import('@/pages/PlanPage').then((m) => m.PlanPage),
+  me: () => import('@/pages/MePage').then((m) => m.MePage),
+  faith: () => import('@/pages/FaithPage').then((m) => m.FaithPage),
+  quran: () => import('@/pages/FaithPage').then((m) => m.QuranPage),
+  album: () => import('@/pages/AlbumPage').then((m) => m.AlbumPage),
+  assistant: () => import('@/pages/AssistantPage').then((m) => m.AssistantPage),
+  calm: () => import('@/pages/CalmPage').then((m) => m.CalmPage),
+  paper: () => import('@/pages/PaperPage').then((m) => m.PaperPage),
+  transfer: () => import('@/pages/TransferPage').then((m) => m.TransferPage),
+  reports: () => import('@/pages/ReportsPage').then((m) => m.ReportsPage),
+  settings: () => import('@/pages/SettingsPage').then((m) => m.SettingsPage),
+  leaderboard: () => import('@/pages/LeaderboardPage').then((m) => m.LeaderboardPage),
+  notebook: () => import('@/pages/NotebookPage').then((m) => m.NotebookPage),
+  money: () => import('@/pages/MoneyPage').then((m) => m.MoneyPage),
+  notes: () => import('@/pages/NotesPage').then((m) => m.NotesPage),
+  games: () => import('@/pages/GamesPage').then((m) => m.GamesPage),
+  achievements: () => import('@/pages/AchievementsPage').then((m) => m.AchievementsPage),
 };
+const OPENING: Partial<Record<Page, 'book' | 'quran'>> = { notebook: 'book', quran: 'quran' };
+
+/** الصفحة المعروضة: تلحق بصفحة المخزن بعد تحميلها، وبحركة انتقال تناسبها */
+function useShownPage() {
+  const page = useAppStore((s) => s.page);
+  const [shown, setShown] = useState<{ page: Page; View: ComponentType }>({ page: 'timer', View: TimerPage });
+  const current = useRef(shown.page);
+  useEffect(() => {
+    let alive = true;
+    const show = (View: ComponentType) => {
+      if (!alive || current.current === page) return;
+      const from = current.current;
+      const apply = () => {
+        current.current = page;
+        setShown({ page, View });
+      };
+      const [open, close] = [OPENING[page], OPENING[from]];
+      if (useUiStore.getState().touring) apply();
+      else transit(open ? `${open}-open` : close ? `${close}-close` : 'page', apply);
+    };
+    const ready = PAGES[page];
+    if (ready) show(ready);
+    else
+      LOADERS[page]!().then(
+        (View) => show((PAGES[page] = View)),
+        // فشل التحميل يظهر داخل PageBoundary بدل شاشة لا تستجيب
+        (e) => show(() => { throw e; }),
+      );
+    return () => void (alive = false);
+  }, [page]);
+  return shown;
+}
+
+/** واجهات بملء النافذة: بلا قائمة جانبية، والخروج بزر الرجوع أو Esc */
+const FULL: Page[] = ['notebook', 'quran'];
 
 /** زر رجوع عام: Esc (إذا ماكو نافذة مفتوحة)، Alt+← ، وزر الرجوع بالماوس */
 function useBackKeys() {
@@ -101,7 +129,7 @@ function useBackKeys() {
 
 export default function App() {
   const skin = useAppStore((s) => s.skin);
-  const page = useAppStore((s) => s.page);
+  const { page, View } = useShownPage();
   const activeModal = useAppStore((s) => s.activeModal);
   const closeModal = useAppStore((s) => s.closeModal);
 
@@ -124,8 +152,13 @@ export default function App() {
 
   useEffect(() => {
     void ft?.app.setLang(lang);
-    // آخر مرة كان بالمود اليومي ⇒ نفتح عليه
-    if (useAppStore.getState().page === 'timer' && selectSpace(useProjectStore.getState()) === 'life') useAppStore.setState({ page: 'daily' });
+    ensureSpaces();
+    refreshDaily();
+    syncRoles();
+    // من يترك البرنامج مفتوحاً لليلة كاملة
+    const id = setInterval(refreshDaily, 60_000);
+    const off = useSpaceStore.subscribe(syncRoles);
+    return () => (clearInterval(id), off());
   }, []);
 
   // المجلدات المسموحة للمساعد تنرسل للعملية الرئيسية (هي اللي تتحقق منها)
@@ -134,21 +167,20 @@ export default function App() {
   const aiModel = useAssistantStore((s) => s.modelPath);
   useEffect(() => ft?.ai.setModel(aiModel), [aiModel]);
 
-  const Page = PAGES[page];
+  const touring = useUiStore((s) => s.touring || !s.toured) && onboarded;
 
   return (
     <div className="flex h-full flex-col">
       <TitleBar />
       <div className="flex min-h-0 flex-1">
-        <SideNav />
+        {(!FULL.includes(page) || touring) && <SideNav />}
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           <main className="flex min-h-0 flex-1 flex-col" key={page}>
             <PageBoundary key={page}>
-              <Suspense fallback={null}>
-                <Page />
-              </Suspense>
+              <View />
             </PageBoundary>
           </main>
+          <AppTour />
           {reciting && (
             <div className="px-4 pb-3">
               <Suspense fallback={null}>
@@ -169,14 +201,15 @@ export default function App() {
       )}
       {activeModal === 'palette' && <CommandPalette />}
       {!onboarded && <Onboarding />}
-      <AppTour />
       <RewardOverlays />
       <WellbeingLayer />
-      <SleepCheckIn />
+      {!touring && <SleepCheckIn />}
+      <AdhanBar />
       <AlarmRingingBar />
       <FocusShieldOverlay />
       <EmergencyExitModal />
       <NeedUnlockModal />
+      <Celebration />
       <NoticeToast />
     </div>
   );

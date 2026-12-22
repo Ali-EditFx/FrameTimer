@@ -3,3 +3,8 @@ Adhan recordings (from Wikimedia Commons, unchanged):
   https://commons.wikimedia.org/wiki/File:The_Adhan_-_Muslim_Call_to_Prayer_-_Aaqib_Azeez.mp3
 - adhan-sabah-fakhri.mp3 — "Call to prayer by Sabah Fakhry" (Sabah Fakhri). License: Public domain.
   https://commons.wikimedia.org/wiki/File:Call_to_prayer_by_Sabah_Fakhry.mp3
+
+Adhan recording from Freesound (changed: converted to MP3, loudness levelled, low rumble removed, short fade-out):
+- adhan-hamtramck.mp3 — "Islamic Call to Prayer (Dhuhr Adhan Audiophile Field Recording from Hamtramck, MI ...)" by RJStefanski. License: CC BY 3.0.
+  https://freesound.org/people/RJStefanski/sounds/255231/
+  https://creativecommons.org/licenses/by/3.0/

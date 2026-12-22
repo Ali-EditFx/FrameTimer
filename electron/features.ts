@@ -177,9 +177,9 @@ export function registerFeaturesIpc(getMainWindow: () => BrowserWindow | null): 
 
   // ---------- الورقة ----------
   // بدون Claude على الجهاز: نقرأ الورقة بـ OCR ويندوز ونحوّل كل سطر لهدف تعدّله وتؤشر عليه
-  handle(IPC.paperAvailable, () => true);
-  handle(IPC.paperRead, async (jpeg: unknown, glossary: unknown) => {
-    if (isPaperReaderAvailable()) return readPaper(jpeg, glossary, await loadExamples());
+  handle(IPC.paperAvailable, () => (isPaperReaderAvailable() ? 'claude' : 'ocr'));
+  handle(IPC.paperRead, async (jpeg: unknown, glossary: unknown, mode: unknown, tiles: unknown) => {
+    if (isPaperReaderAvailable()) return readPaper(jpeg, glossary, await loadExamples(), mode === 'general' ? 'general' : 'edit', tiles);
     if (typeof jpeg !== 'string' || jpeg.length > 30_000_000) return { ok: false, error: tr('تعذّرت قراءة النص من الصورة') };
     try {
       return { ok: true, data: linesToPaper(await ocrBase64(jpeg)) };

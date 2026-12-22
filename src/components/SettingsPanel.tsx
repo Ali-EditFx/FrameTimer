@@ -440,6 +440,11 @@ function ServerSection() {
             </button>
           ))}
         </div>
+        <label className="flex flex-col gap-1.5 py-2.5 text-[13px]">
+          {tr('قاموسك')}
+          <span className="text-faint text-[12px]">{tr('أسماء ومصطلحات يخطئ بها الإملاء. افصل بينها بمسافة، ويكتبها كما كتبتها أنت.')}</span>
+          <textarea className="ft-input min-h-16 py-2!" dir="auto" maxLength={4000} value={companion.words ?? ''} onChange={(e) => setCompanion({ words: e.target.value })} aria-label={tr('قاموسك')} />
+        </label>
       </Card>
 
       <Card title={tr('مفتاح Claude API (اختياري)')}>

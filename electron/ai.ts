@@ -6,13 +6,16 @@
  * قراءة الملفات للمساعد مسموحة بس داخل المجلدات اللي يختارها المستخدم.
  */
 import { app } from 'electron';
-import { spawn, type ChildProcess } from 'node:child_process';
+import { execFile, spawn, type ChildProcess } from 'node:child_process';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import net from 'node:net';
 import path from 'node:path';
 import type { AiStatus, IpcResult } from '../src/types/app';
-import { AI_MODELS } from '../src/data/aiModels';
+import { AI_MODELS, visionId } from '../src/data/aiModels';
+
+/** كل ما يمكن تنزيله: الموديلات وملفات الصور الاختيارية */
+const FILES = AI_MODELS.flatMap((m) => [m, ...(m.vision ? [{ id: visionId(m.id), ...m.vision }] : [])]);
 import { downloadFile } from './download';
 import { findHubDir } from './companionLauncher';
 import { tr } from './lang';
@@ -21,6 +24,8 @@ const BASE_PORT = 48790;
 const READY_TIMEOUT_MS = 180_000;
 /** يكفي سوالف ربع ساعة ويا صورة كاملة عن البرنامج */
 const CONTEXT = 16384;
+const GPU_SPARE_MB = 1024;
+const IDLE_UNLOAD_S = 300;
 const MIN_MODEL_BYTES = 2e9;
 const MAX_TEXT_BYTES = 200_000;
 const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
@@ -125,15 +130,16 @@ function findModel(): { model?: string; mmproj?: string } {
 
 export function aiStatus(): AiStatus {
   const dir = findAiDir();
-  const { model } = dir ? findModel() : {};
+  const { model, mmproj } = dir ? findModel() : {};
   const files = modelRoots().flatMap((r) => ggufIn(r));
   return {
     installed: !!(dir && model),
+    vision: !!mmproj,
     running: !!proc,
     ready,
     url: ready ? `http://127.0.0.1:${port}` : undefined,
     model: model ? path.basename(model, '.gguf') : undefined,
-    have: AI_MODELS.filter((m) => files.some((f) => path.basename(f) === m.file)).map((m) => m.id),
+    have: FILES.filter((m) => files.some((f) => path.basename(f) === m.file)).map((m) => m.id),
     engine: !!dir,
     download,
     error: lastError,
@@ -142,13 +148,15 @@ export function aiStatus(): AiStatus {
 
 /** ينزل موديل من القائمة. ما يتفعّل إلا إذا طابق البصمة. */
 export async function downloadModel(id: unknown): Promise<IpcResult> {
-  const m = AI_MODELS.find((x) => x.id === id);
+  const m = FILES.find((x) => x.id === id);
   if (!m) return { ok: false, error: 'bad_model' };
   if (download) return { ok: false, error: tr('أكو تنزيل شغّال — انتظره أو وقّفه') };
   const abort = (downloadAbort = new AbortController());
   download = { id: m.id, done: 0, total: m.size };
   try {
     await downloadFile(m.url, path.join(ownModels(), m.file), { size: m.size, sha256: m.sha256, signal: abort.signal, onProgress: (p) => (download = { id: m.id, ...p }) });
+    // الموديل الشغّال لا يرى الملف الجديد؛ نوقفه ليبدأ به عند أول طلب
+    if (AI_MODELS.some((x) => visionId(x.id) === m.id)) stopAi();
     return { ok: true, data: undefined };
   } catch (e) {
     if (abort.signal.aborted) return { ok: false, error: tr('توقف التنزيل — يكمل من مكانه بالمرة الجاية') };
@@ -160,11 +168,12 @@ export async function downloadModel(id: unknown): Promise<IpcResult> {
 }
 
 export async function removeModel(id: unknown): Promise<IpcResult> {
-  const m = AI_MODELS.find((x) => x.id === id);
+  const m = FILES.find((x) => x.id === id);
   if (!m) return { ok: false, error: 'bad_model' };
   stopAi();
   // نمسح بس اللي نزّله البرنامج — موديلات المستخدم ما نلمسها
-  for (const f of [m.file, `${m.file}.part`]) await fsp.rm(path.join(ownModels(), f), { force: true, maxRetries: 5, retryDelay: 300 });
+  const files = [m.file, ...('vision' in m && m.vision ? [m.vision.file] : [])];
+  for (const f of files.flatMap((x) => [x, `${x}.part`])) await fsp.rm(path.join(ownModels(), f), { force: true, maxRetries: 5, retryDelay: 300 });
   return { ok: true };
 }
 
@@ -174,6 +183,15 @@ const portFree = (p: number) =>
   new Promise<boolean>((resolve) => {
     const s = net.createServer().once('error', () => resolve(false));
     s.listen(p, '127.0.0.1', () => s.close(() => resolve(true)));
+  });
+
+/**
+ * ما تستهلكه البرامج الأخرى من ذاكرة الكرت: المحرك لا يراه ويظن الكرت فارغاً، فيزاحم بريمير وتتجمّد الواجهة.
+ * shortcut: كروت NVIDIA فقط؛ غيرها يُترك له الهامش الثابت حتى نجد مقياساً لها
+ */
+const gpuUsedMb = () =>
+  new Promise<number>((resolve) => {
+    execFile('nvidia-smi', ['--query-gpu=memory.used', '--format=csv,noheader,nounits', '-i', '0'], { timeout: 3000, windowsHide: true }, (e, out) => resolve(e ? 0 : parseInt(out, 10) || 0));
   });
 
 async function waitReady(p: number): Promise<boolean> {
@@ -203,7 +221,8 @@ export function startAi(): Promise<IpcResult<AiStatus>> {
     }
     port = BASE_PORT;
     while (!(await portFree(port)) && port < BASE_PORT + 10) port++;
-    const args = ['-m', model, '-ngl', '99', '-c', String(CONTEXT), '-np', '1', '--jinja', '--host', '127.0.0.1', '--port', String(port)];
+    // بلا ‎-ngl: المحرك يملأ ما يتسع له الكرت ويترك هامشاً للواجهة وبرامج المونتاج، ثم يفرّغه إذا طال السكون
+    const args = ['-m', model, '--fit-target', String(GPU_SPARE_MB + (await gpuUsedMb())), '--sleep-idle-seconds', String(IDLE_UNLOAD_S), '-c', String(CONTEXT), '-np', '1', '--jinja', '--host', '127.0.0.1', '--port', String(port)];
     if (mmproj) args.push('--mmproj', mmproj);
     const logDir = path.join(app.getPath('userData'), 'logs');
     fs.mkdirSync(logDir, { recursive: true });
@@ -218,9 +237,10 @@ export function startAi(): Promise<IpcResult<AiStatus>> {
     });
     ready = await waitReady(port);
     if (!ready) {
-      lastError ??= tr('الموديل ما جهز خلال 3 دقائق — راجع logs\\llama-server.log');
+      // توقف بطلب من المستخدم (proc فارغ بلا خطأ) ليس عطلاً
+      if (proc) lastError ??= tr('الموديل ما جهز خلال 3 دقائق — راجع logs\\llama-server.log');
       stopAi();
-      return { ok: false, error: lastError, data: aiStatus() };
+      return { ok: false, error: lastError ?? tr('الموديل متوقف'), data: aiStatus() };
     }
     return { ok: true, data: aiStatus() };
   })().finally(() => {

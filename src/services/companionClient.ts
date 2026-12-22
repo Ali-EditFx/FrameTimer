@@ -27,6 +27,8 @@ import type {
 import { isEditingStage } from '@/data/editorPresets';
 import { parseTasksFromText } from '@/lib/taskTextParser';
 import { ft } from '@/lib/bridge';
+import { useMoneyStore } from '@/store/useMoneyStore';
+import { useProjectStore } from '@/store/useProjectStore';
 import { DEFAULT_COMPANION_URL, isLoopbackUrl, useSettingsStore } from '@/store/useSettingsStore';
 import { tr } from '@/lib/i18n';
 
@@ -127,11 +129,18 @@ export async function checkCompanionHealth(timeoutMs = 1500): Promise<boolean> {
   return (await getCompanionHealth(timeoutMs)) !== null;
 }
 
+/** كلمات تساعد الإملاء: قاموس المستخدم وأسماء مشاريعه وجهاته (تذهب للخادم على هذا الجهاز فقط) */
+function myWords(): string {
+  const names = [useSettingsStore.getState().companion.words ?? '', ...useProjectStore.getState().projects.slice(0, 40).map((p) => p.name), ...useMoneyStore.getState().clients.map((c) => c.name)];
+  return [...new Set(names.join(' ').split(/[\s،,]+/).filter((w) => w.length > 2 && !/\d/.test(w)))].slice(0, 300).join(' ');
+}
+
 /** تفريغ صوت + ترتيب مهام. يرمي CompanionOfflineError إذا كان الخادم مغلقاً. */
 export async function transcribeAndParse(audio: Blob): Promise<TranscribeResult> {
   const form = new FormData();
   const ext = audio.type.includes('ogg') ? 'ogg' : 'webm';
   form.append('audio', audio, `voice.${ext}`);
+  form.append('words', myWords());
   const res = await request('/transcribe-and-parse', { method: 'POST', body: form }, 180_000, true);
   const result = sanitizeResult(await res.json(), 'whisper');
   // إذا رجع الخادم نصاً بدون مهام، نجرب المحلل المحلي على النص
@@ -143,6 +152,7 @@ export async function transcribeAndParse(audio: Blob): Promise<TranscribeResult>
 export async function transcribeText(audio: Blob): Promise<string> {
   const form = new FormData();
   form.append('audio', audio, `voice.${audio.type.includes('ogg') ? 'ogg' : 'webm'}`);
+  form.append('words', myWords());
   const res = await request('/transcribe-and-parse?parse=false', { method: 'POST', body: form }, 180_000);
   return sanitizeResult(await res.json(), 'whisper').text.trim();
 }

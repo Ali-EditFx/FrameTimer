@@ -61,7 +61,7 @@ interface TaskState {
 
   addTask(input: NewTaskInput): EditorTask | null;
   addTasks(inputs: NewTaskInput[]): EditorTask[];
-  updateTask(id: ID, patch: Partial<Pick<EditorTask, 'title' | 'stage' | 'estimatedSessions' | 'doneSessions' | 'notes' | 'color'>>): void;
+  updateTask(id: ID, patch: Partial<Pick<EditorTask, 'title' | 'stage' | 'estimatedSessions' | 'doneSessions' | 'notes' | 'color' | 'image' | 'icon'>>): void;
   removeTask(id: ID): void;
   setStatus(id: ID, status: TaskStatus): void;
   toggleDone(id: ID): void;
@@ -148,6 +148,8 @@ export const useTaskStore = create<TaskState>()(
               if ('estimatedSessions' in patch) next.estimatedSessions = clampSessions(patch.estimatedSessions) || undefined;
               if ('doneSessions' in patch) next.doneSessions = clampSessions(patch.doneSessions) ?? 0;
               if ('notes' in patch) next.notes = patch.notes?.trim() || undefined;
+              if ('image' in patch) next.image = patch.image;
+              if ('icon' in patch) next.icon = patch.icon;
               if ('color' in patch) next.color = /^#[0-9a-f]{6}$/i.test(patch.color ?? '') ? patch.color : undefined;
               return next;
             }),

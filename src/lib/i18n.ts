@@ -27,9 +27,18 @@ export const locale = isRtl ? 'ar-u-nu-latn' : 'en-GB';
 
 type Arg = string | number | null | undefined;
 
+/** رقم حساب أو هاتف مثل 000-111 ينقلب بعد كلمة عربية؛ نثبّته من اليسار لليمين. للعرض فقط لا للنسخ */
+export const keepNumbers = (s: string): string => s.replace(/\+?[0-9][0-9 ./+-]*[0-9]/g, '\u2066$&\u2069');
+
+/** اسم عربي وسط جملة إنجليزية يقلب ترتيب الأرقام بعده؛ نعزله بعلامات الاتجاه */
+function isolate(arg: Arg): string {
+  const s = String(arg ?? '');
+  return lang === 'en' && /[\u0600-\u06ff]/.test(s) ? `\u2068${s}\u2069` : s;
+}
+
 export function tr(ar: string, ...args: Arg[]): string {
   const text = lang === 'en' ? (EN[ar] ?? ar) : (AR[ar] ?? ar);
-  return args.length ? text.replace(/\{(\d)\}/g, (_, i) => String(args[Number(i)] ?? '')) : text;
+  return args.length ? text.replace(/\{(\d)\}/g, (_, i) => isolate(args[Number(i)])) : text;
 }
 
 /** عدد + معدود بصيغة صحيحة: جلسة، جلستين، 3 جلسات، 11 جلسة / 1 session, 2 sessions */

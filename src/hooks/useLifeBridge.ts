@@ -5,6 +5,7 @@
 import { pingUsage, useLeaderboardStore } from '@/store/useLeaderboardStore';
 import { useGamificationStore } from '@/store/useGamificationStore';
 import { useEffect } from 'react';
+import { create } from 'zustand';
 import { previewAlarm, stopAlarm } from '@/audio/alarmEngine';
 import { imageUrl } from '@/components/ui';
 import { REPO } from '@/data/project';
@@ -16,6 +17,7 @@ import { useAppStore } from '@/store/useAppStore';
 import { PRAYERS, useFaithStore } from '@/store/useFaithStore';
 import { useLifeStore, waterGoal } from '@/store/useLifeStore';
 import { applyUi, useUiStore } from '@/store/useUiStore';
+import { useSpaceStore } from '@/store/useSpaceStore';
 import { useSystemStore } from '@/store/useSystemStore';
 import { useTimerStore } from '@/store/useTimerStore';
 import { useWellbeingStore } from '@/store/useWellbeingStore';
@@ -36,34 +38,36 @@ let adhan: HTMLAudioElement | null = null;
 export const BUILTIN_ADHAN = [
   { id: 'builtin:aaqib', label: 'أذان بصوت عاقب عزيز', file: 'adhan-aaqib-azeez.mp3' },
   { id: 'builtin:fakhri', label: 'أذان بصوت صباح فخري', file: 'adhan-sabah-fakhri.mp3' },
+  { id: 'builtin:hamtramck', label: 'أذان مسجد في هامترامك', file: 'adhan-hamtramck.mp3' },
 ] as const;
 export const adhanUrl = (file: string): string => {
   const b = BUILTIN_ADHAN.find((x) => x.id === file) ?? (!file ? BUILTIN_ADHAN[0] : null);
   return b ? new URL(`sounds/adhan/${b.file}`, document.baseURI).href : imageUrl(file)!;
 };
-let preview: HTMLAudioElement | null = null;
-/** تجربة صوت الأذان من الإعدادات؛ الضغط مرة ثانية يوقفه */
-export function previewAdhan(file: string, volume: number): boolean {
-  if (preview) return (preview.pause(), (preview = null), false);
-  preview = new Audio(adhanUrl(file));
-  preview.volume = volume;
-  preview.onended = () => (preview = null);
-  void preview.play().catch(() => (preview = null));
-  return true;
-}
+/** هل المؤذن يؤذن الآن؟ شريط الإيقاف (AdhanBar) يظهر فوق كل الصفحات */
+export const useAdhan = create<{ playing: boolean; title: string }>(() => ({ playing: false, title: '' }));
+useFaithStore.subscribe((s) => adhan && (adhan.volume = s.adhanVolume));
 export function stopAdhan(): void {
   adhan?.pause();
   adhan = null;
+  useAdhan.setState({ playing: false });
   stopAlarm();
 }
-export function playAdhan(): void {
+export function playAdhan(title = tr('تجربة صوت الأذان')): void {
   stopAdhan();
   const f = useFaithStore.getState();
   const tone = () => previewAlarm('deep_focus');
   if (f.adhan !== 'sound') return tone();
   adhan = new Audio(adhanUrl(f.adhanFile));
   adhan.volume = f.adhanVolume;
-  adhan.play().catch(tone);
+  adhan.onended = () => stopAdhan();
+  useAdhan.setState({ playing: true, title });
+  adhan.play().catch(() => {
+    // أوقفه المستخدم قبل أن يبدأ، أو الملف مفقود
+    if (!useAdhan.getState().playing) return;
+    useAdhan.setState({ playing: false });
+    tone();
+  });
 }
 
 const tell = (title: string, body: string) => {
@@ -83,7 +87,9 @@ export function awakeRatio(wake: string, sleep: string, now: Date): number {
 export function useLifeBridge(): void {
   useEffect(() => {
     applyUi(useUiStore.getState());
-    return useUiStore.subscribe(applyUi);
+    const off = useUiStore.subscribe(applyUi);
+    const offSpace = useSpaceStore.subscribe(() => applyUi(useUiStore.getState()));
+    return () => (off(), offSpace());
   }, []);
 
   // لوحة المتصدرين: مزامنة بعد كل كسب أو خصم (بحد أدنى 5 دقائق بين كل إرسال)، وعدّاد الاستخدام المجهول
@@ -134,7 +140,7 @@ export function useLifeBridge(): void {
             // التلاوة توقف حتى ما تتداخل ويا الأذان
             if (useQuranPlayer.getState().playing) useQuranPlayer.getState().toggle();
             tell(tr('وقت صلاة {0}', tr(PRAYER_LABEL[p])), clockTime(at, now));
-            if (f.adhan !== 'notify') playAdhan();
+            if (f.adhan !== 'notify') playAdhan(tr('حان وقت صلاة {0}', tr(PRAYER_LABEL[p])));
             lastAny = now;
           } else if (f.beforeMin && now >= at - f.beforeMin * MIN && now < at - f.beforeMin * MIN + PRAYER_WINDOW && once(`${p}-before`)) {
             ft?.app.notify(tr('{0} بعد {1} دقايق', tr(PRAYER_LABEL[p]), f.beforeMin), clockTime(at, now));

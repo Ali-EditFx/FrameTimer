@@ -93,6 +93,17 @@ export const HABIT_IDEAS: Array<{ title: string; points: number; need?: 'muslim'
   { title: k('أتعلم شي جديد بالمونتاج'), points: 5, need: 'editor' },
   { title: k('أتواصل ويا عميل'), points: 5, need: 'freelancer' },
   { title: k('تمرين كامل'), points: 8, need: 'athlete' },
+  { title: k('أشرب ماء بعد الاستيقاظ'), points: 3 },
+  { title: k('فطور صحي'), points: 4 },
+  { title: k('أتصل بأهلي'), points: 5 },
+  { title: k('أكتب ثلاثة أشياء جميلة حدثت'), points: 4 },
+  { title: k('أرتب سريري'), points: 2 },
+  { title: k('بلا سكر اليوم'), points: 6 },
+  { title: k('أذكار الصباح والمساء'), points: 5, need: 'muslim' },
+  { title: k('صلاة الضحى'), points: 4, need: 'muslim' },
+  { title: k('صدقة ولو بالقليل'), points: 4, need: 'muslim' },
+  { title: k('أحضّر درس الغد'), points: 4, need: 'student' },
+  { title: k('تمدد 10 دقائق'), points: 3, need: 'athlete' },
 ];
 
 const prune = <T,>(r: Record<string, T>): Record<string, T> => {

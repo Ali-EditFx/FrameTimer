@@ -24,6 +24,8 @@ const ORPHAN_SESSIONS = 4;
 
 export interface PlaySession {
   rewardId: ID;
+  /** من المخزون: لا يمسّ تقدّم الجائزة الحالي */
+  stored?: boolean;
   startedAt: number;
   endsAt: number;
 }
@@ -49,13 +51,18 @@ interface RewardState {
   /** رجعت مهمة مخلصة ⇒ جائزة المشروع اللي ما انلمست تنقفل من جديد */
   relockProject(projectId: ID): void;
   /** يشغّل اللعبة (إن وُجدت) ويبدأ مؤقت اللعب */
-  startPlay(id: ID): Promise<void>;
+  startPlay(id: ID, stored?: boolean): Promise<void>;
+  /** تأجيل: الجائزة المفتوحة تذهب إلى المخزون ويبدأ كسبها من جديد */
+  bank(id: ID): void;
+  /** الجوائز التي تتجدد كل عدة أيام تعود عند موعدها */
+  renewDue(now?: number): void;
   /** إيقاف قبل الوقت: الباقي ينحفظ بالجائزة */
   stopPlay(): void;
   endPlay(): void;
   dismiss(): void;
 }
 
+const LOCKED = { progress: 0, unlockedAt: undefined, claimedAt: undefined, minutesLeft: undefined };
 const newReward = (r: Pick<Reward, 'id' | 'kind' | 'title' | 'minutes' | 'goal'> & Partial<Reward>): Reward => ({
   bonusMinutes: 0,
   progress: 0,
@@ -147,10 +154,24 @@ export const useRewardStore = create<RewardState>()(
           }
         },
 
-        async startPlay(id) {
+        bank(id) {
+          const r = get().rewards.find((x) => x.id === id);
+          if (!r?.unlockedAt || r.claimedAt || get().play?.rewardId === id) return;
+          const fresh = { banked: Math.min(99, (r.banked ?? 0) + 1), bonusMinutes: 0, minutesLeft: undefined };
+          patch(id, r.everyDays ? { ...fresh, claimedAt: Date.now() } : { ...fresh, ...LOCKED });
+          useAppStore.getState().notify(tr('خُزّنت «{0}». استخدمها متى شئت من صفحة الجوائز.', tr(r.title)), 'ok', () => patch(id, r));
+        },
+
+        renewDue(now = Date.now()) {
+          const due = (r: Reward) => !!r.everyDays && !!r.claimedAt && now >= r.claimedAt + r.everyDays * 86_400_000;
+          if (get().rewards.some(due)) set((s) => ({ rewards: s.rewards.map((r) => (due(r) ? { ...r, ...LOCKED, bonusMinutes: 0 } : r)) }));
+        },
+
+        async startPlay(id, stored = false) {
           const { notify } = useAppStore.getState();
           const reward = get().rewards.find((r) => r.id === id);
-          if (!reward?.unlockedAt || reward.claimedAt || get().play) return;
+          if (!reward || get().play) return;
+          if (stored ? !reward.banked && !reward.bankedLeft : !reward.unlockedAt || reward.claimedAt) return;
           if (useTimerStore.getState().status === 'running') return notify(tr('المؤقت شغّال — وقّفه أو خلّص الجلسة أول'), 'warn');
           const game = get().games.find((g) => g.id === reward.gameId);
           if (game && ft) {
@@ -160,7 +181,9 @@ export const useRewardStore = create<RewardState>()(
             if (!res.ok) return notify(res.error ?? tr('تعذر تشغيل اللعبة'), 'warn');
           }
           const now = Date.now();
-          set({ play: { rewardId: id, startedAt: now, endsAt: now + playMinutes(reward) * 60_000 }, celebrate: null });
+          const minutes = stored ? (reward.bankedLeft ?? reward.minutes) : playMinutes(reward);
+          if (stored && !reward.bankedLeft) patch(id, { banked: (reward.banked ?? 1) - 1 });
+          set({ play: { rewardId: id, stored, startedAt: now, endsAt: now + minutes * 60_000 }, celebrate: null });
         },
 
         stopPlay() {
@@ -168,7 +191,7 @@ export const useRewardStore = create<RewardState>()(
           if (!play) return;
           const left = Math.floor((play.endsAt - Date.now()) / 60_000);
           if (left < 1) return get().endPlay();
-          patch(play.rewardId, { minutesLeft: left });
+          patch(play.rewardId, play.stored ? { bankedLeft: left } : { minutesLeft: left });
           set({ play: null });
           useAppStore.getState().notify(tr('حفظنالك {0} تكملها بأي وقت', duration(left)), 'ok');
         },
@@ -176,7 +199,7 @@ export const useRewardStore = create<RewardState>()(
         endPlay() {
           const { play } = get();
           if (!play) return;
-          patch(play.rewardId, { claimedAt: Date.now(), minutesLeft: undefined });
+          patch(play.rewardId, play.stored ? { bankedLeft: undefined } : { claimedAt: Date.now(), minutesLeft: undefined });
           set((s) => ({ play: null, playOver: play.rewardId, claimedCount: s.claimedCount + 1 }));
         },
 
@@ -200,6 +223,13 @@ export function useRewardBridge(): void {
       }),
     [],
   );
+
+  useEffect(() => {
+    const renew = () => useRewardStore.getState().renewDue();
+    renew();
+    const id = setInterval(renew, 60_000);
+    return () => clearInterval(id);
+  }, []);
 
   useEffect(() => {
     useRewardStore.getState().checkProjects();

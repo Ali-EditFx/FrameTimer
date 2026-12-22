@@ -3,6 +3,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { persistStorage } from './storage';
 import type { Page } from './useAppStore';
+import { selectCurrentSpace, useSpaceStore } from './useSpaceStore';
 
 export type Motion = 'full' | 'calm' | 'off';
 interface UiState {
@@ -14,9 +15,13 @@ interface UiState {
   glass: boolean;
   motion: Motion;
   navOpen: boolean;
+  /** مجموعات القائمة المطوية */
+  folded: number[];
   hidden: Page[];
   /** شاهد الجولة التعريفية أو تخطاها */
   toured: boolean;
+  /** أخفى المنافسين الافتراضيين من لوحة المتصدرين */
+  hideRivals: boolean;
   /** الجولة ظاهرة الآن (لا تُحفظ) */
   touring: boolean;
   set(p: Partial<Omit<UiState, 'set' | 'togglePage' | 'reset'>>): void;
@@ -24,7 +29,9 @@ interface UiState {
   reset(): void;
 }
 
-const DEFAULTS = { accent: '', zoom: 1, radius: 16, compact: false, glass: true, motion: 'full' as Motion, navOpen: true, hidden: [] as Page[], toured: false };
+/** إعداد ويندوز «تأثيرات الحركة» يحدد البداية فقط؛ بعدها القرار لإعداد «الحركة» داخل البرنامج */
+const systemCalm = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+const DEFAULTS = { accent: '', zoom: 1, radius: 16, compact: false, glass: true, motion: (systemCalm ? 'calm' : 'full') as Motion, navOpen: true, folded: [3], hidden: [] as Page[], toured: false, hideRivals: false };
 
 export const useUiStore = create<UiState>()(
   persist(
@@ -38,7 +45,7 @@ export const useUiStore = create<UiState>()(
     {
       name: 'ft-ui-v1',
       storage: persistStorage<typeof DEFAULTS>(),
-      partialize: ({ accent, zoom, radius, compact, glass, motion, navOpen, hidden, toured }) => ({ accent, zoom, radius, compact, glass, motion, navOpen, hidden, toured }),
+      partialize: ({ accent, zoom, radius, compact, glass, motion, navOpen, folded, hidden, toured, hideRivals }) => ({ accent, zoom, radius, compact, glass, motion, navOpen, folded, hidden, toured, hideRivals }),
     },
   ),
 );
@@ -47,9 +54,12 @@ export const useUiStore = create<UiState>()(
 export function applyUi(s: UiState): void {
   const el = document.documentElement;
   const put = (k: string, v: string) => (v ? el.style.setProperty(k, v) : el.style.removeProperty(k));
-  put('--ft-accent', s.accent);
-  put('--ft-accent-soft', s.accent && `color-mix(in srgb, ${s.accent} 16%, transparent)`);
-  put('--ft-accent-fg', s.accent && readableOn(s.accent));
+  const sp = useSpaceStore.getState();
+  // لون اختاره المستخدم أولاً، ثم لون المساحة المفتوحة
+  const accent = s.accent || (sp.tint ? (selectCurrentSpace(sp)?.color ?? '') : '');
+  put('--ft-accent', accent);
+  put('--ft-accent-soft', accent && `color-mix(in srgb, ${accent} 16%, transparent)`);
+  put('--ft-accent-fg', accent && readableOn(accent));
   put('--ft-radius-card', s.radius === DEFAULTS.radius ? '' : `${s.radius}px`);
   put('--ft-radius-control', s.radius === DEFAULTS.radius ? '' : `${Math.round(s.radius * 0.62)}px`);
   put('--ft-glass-blur', s.glass ? '' : '0px');

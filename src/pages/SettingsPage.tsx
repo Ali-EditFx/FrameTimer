@@ -22,14 +22,14 @@ import { lang, tr, type Lang } from '@/lib/i18n';
 import { switchLang } from '@/lib/switchLang';
 import { useAppStore, type SettingsSection } from '@/store/useAppStore';
 import { useGamificationStore } from '@/store/useGamificationStore';
-import { selectSpace, useProjectStore } from '@/store/useProjectStore';
+import { useProjectStore } from '@/store/useProjectStore';
+import { SpacesManager } from '@/components/Spaces';
 import { useWellbeingStore } from '@/store/useWellbeingStore';
 import { useAssistantStore } from '@/store/useAssistantStore';
 import { ModelPicker } from '@/components/ModelDownload';
 import { AboutSection, AutoBackupCard, LifeReminders, LookSection } from '@/components/LookAndAbout';
 import { ft } from '@/lib/bridge';
 import type { AiStatus } from '@/types/app';
-import type { SpaceKind } from '@/types/app';
 
 const SECTIONS: Array<{ id: SettingsSection; label: string; Icon: typeof Timer }> = [
   { id: 'general', label: tr('عام'), Icon: Settings2 },
@@ -49,8 +49,7 @@ const SECTIONS: Array<{ id: SettingsSection; label: string; Icon: typeof Timer }
 function GeneralSection() {
   const skin = useGamificationStore((s) => s.equipped.skin);
   const equip = useGamificationStore((s) => s.equip);
-  const space = useProjectStore(selectSpace);
-  const setSpace = useProjectStore((s) => s.setSpace);
+  const [spaces, setSpaces] = useState(false);
   const workHours = useProjectStore((s) => s.workHoursPerDay);
   const setWorkHours = useProjectStore((s) => s.setWorkHours);
   const askEnergy = useWellbeingStore((s) => s.askEnergyDaily);
@@ -95,16 +94,11 @@ function GeneralSection() {
         </Row>
       </Card>
       <Card title={tr('الشغل')}>
-        <Row title={tr('نوع الشغل الحالي')} hint={tr('مونتاج = مراحل المونتاج. يومي = مهام عادية للحياة والدراسة.')}>
-          <Pills<SpaceKind>
-            label={tr('نوع الشغل')}
-            value={space}
-            onChange={setSpace}
-            options={[
-              { id: 'edit', label: tr('مونتاج') },
-              { id: 'life', label: tr('يومي') },
-            ]}
-          />
+        <Row title={tr('مساحاتك')} hint={tr('طالب، مونتير، عمل حر… لكل مساحة مهامها وصفحاتها ولونها.')}>
+          <button type="button" className="ft-btn" onClick={() => setSpaces(true)}>
+            {tr('خصّصها')}
+          </button>
+          {spaces && <SpacesManager onClose={() => setSpaces(false)} />}
         </Row>
         <Row title={tr('كم ساعة تشتغل باليوم عادةً؟')} hint={tr('حتى نحسب إذا الوقت يكفي لين الديدلاين')}>
           <NumberField value={workHours} min={1} max={16} suffix={tr('ساعة')} label={tr('ساعات الشغل باليوم')} onCommit={setWorkHours} />
@@ -176,7 +170,7 @@ function AssistantSection() {
           </button>
         </Row>
         <p className="text-faint py-2 text-[12px] leading-relaxed">{tr('تنبيه: الموديلات التي تضيفها بنفسك غير مجرّبة مع البرنامج، وقد لا تفهم الأوامر أو تعطي إجابات غير مناسبة. نحن غير مسؤولين عن أي نتيجة من موديل لم نوفّره.')}</p>
-        <Row title={tr('شغّله تلقائياً')} hint={tr('أول ما تفتح المساعد أو التهدئة. يطفى وحده وقت اللعب.')}>
+        <Row title={tr('شغّله تلقائياً')} hint={tr('يبدأ عندما تكتب له، ويتوقف وقت اللعب، ويفرّغ كرت الشاشة بعد 5 دقائق دون استعمال.')}>
           <Switch checked={autoStart} onChange={setAutoStart} label={tr('شغّله تلقائياً')} />
         </Row>
       </Card>

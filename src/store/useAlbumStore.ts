@@ -16,13 +16,19 @@ export interface Shot {
   /** اسم الصورة — يتغير بأي وقت */
   title?: string;
   at: number;
+  /** تدوير العرض بالدرجات (الملف الأصلي لا يتغير) */
+  rot?: number;
 }
 
 interface AlbumState {
   shots: Shot[];
+  /** ألبوم ثلاثي الأبعاد، وحجم العرض (0.7 إلى 1.8) */
+  deep: boolean;
+  size: number;
+  setView(p: { deep?: boolean; size?: number }): void;
   add(shot: Shot): void;
   setNote(id: ID, note: string): void;
-  patch(id: ID, p: Partial<Pick<Shot, 'title' | 'slot'>>): void;
+  patch(id: ID, p: Partial<Pick<Shot, 'title' | 'slot' | 'rot'>>): void;
   /** يرجع دالة تراجع؛ الملف ينمسح بعد ما يفوت وقت التراجع */
   remove(id: ID): () => void;
 }
@@ -35,6 +41,9 @@ export const useAlbumStore = create<AlbumState>()(
   persist(
     (set, get) => ({
       shots: [],
+      deep: true,
+      size: 1,
+      setView: (p) => set((s) => ({ deep: p.deep ?? s.deep, size: Math.min(1.8, Math.max(0.7, p.size ?? s.size)) })),
       add: (shot) => set((s) => ({ shots: [shot, ...s.shots] })),
       setNote: (id, note) => set((s) => ({ shots: s.shots.map((x) => (x.id === id ? { ...x, note: note.slice(0, 1000) } : x)) })),
       patch: (id, p) => set((s) => ({ shots: s.shots.map((x) => (x.id === id ? { ...x, ...p } : x)) })),
@@ -49,6 +58,6 @@ export const useAlbumStore = create<AlbumState>()(
         };
       },
     }),
-    { name: 'ft-album-v1', storage: persistStorage<Pick<AlbumState, 'shots'>>(), partialize: (s) => ({ shots: s.shots }) },
+    { name: 'ft-album-v1', storage: persistStorage<Partial<Pick<AlbumState, 'shots' | 'deep' | 'size'>>>(), partialize: ({ shots, deep, size }) => ({ shots, deep, size }) },
   ),
 );

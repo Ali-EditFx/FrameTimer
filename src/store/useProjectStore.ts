@@ -7,6 +7,7 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import { fileStateStorage } from './storage';
 import type { EditorAppType, EditorProject, ID, InboxFile, ParsedProjectFile, SpaceKind } from '@/types/app';
 import { tr } from '@/lib/i18n';
+import { kindOf, spaceFor, useSpaceStore } from './useSpaceStore';
 
 const MAX_RECENT = 300;
 const MAX_INBOX = 200;
@@ -20,12 +21,12 @@ interface ProjectState {
   /** إضافة/تحديث مشروع من ملف مقروء (المطابقة حسب المسار) ثم تفعيله */
   upsertFromParsed(parsed: ParsedProjectFile): EditorProject;
   /** مشروع بالاسم فقط (من عنوان نافذة برنامج المونتاج) */
-  createProject(name: string, editorApp: EditorAppType, kind?: SpaceKind): EditorProject;
+  createProject(name: string, editorApp: EditorAppType, kind?: SpaceKind, spaceId?: ID, list?: boolean): EditorProject;
+  /** تفاصيل المشروع: الغلاف والوصف والمواعيد والتعديلات والمساحة */
+  patchProject(id: ID, p: Partial<Pick<EditorProject, 'cover' | 'description' | 'startedAt' | 'deliveredAt' | 'revisions' | 'spaceId' | 'color'>>): void;
   renameProject(id: ID, name: string): void;
   /** للتراجع عن الحذف */
   restoreProject(project: EditorProject): void;
-  /** مونتاج | يومي: يفتح آخر مشروع من النوع (وينشئ قائمة «يومي» أول مرة) */
-  setSpace(kind: SpaceKind): void;
   setActiveProject(id: ID | null): void;
   removeProject(id: ID): void;
   addFocusMinutes(id: ID, minutes: number): void;
@@ -90,6 +91,7 @@ export const useProjectStore = create<ProjectState>()(
               createdAt: now,
               updatedAt: now,
               lastOpenedAt: now,
+              spaceId: spaceFor('edit'),
             };
 
         set((s) => ({
@@ -99,12 +101,14 @@ export const useProjectStore = create<ProjectState>()(
         return project;
       },
 
-      createProject(name, editorApp, kind = 'edit') {
+      createProject(name, editorApp, kind = 'edit', spaceId = spaceFor(kind), list) {
         const now = Date.now();
         const project: EditorProject = {
           id: newId(),
           name: name.trim().slice(0, 200) || tr('مشروع جديد'),
           kind,
+          spaceId,
+          ...(list ? { list } : {}),
           editorApp,
           inboxFiles: [],
           createdAt: now,
@@ -120,17 +124,10 @@ export const useProjectStore = create<ProjectState>()(
         if (clean) set((s) => ({ projects: s.projects.map((p) => (p.id === id ? { ...p, name: clean, updatedAt: Date.now() } : p)) }));
       },
 
+      patchProject: (id, p) => set((s) => ({ projects: s.projects.map((x) => (x.id === id ? { ...x, ...p, updatedAt: Date.now() } : x)) })),
+
       restoreProject(project) {
         set((s) => ({ projects: [project, ...s.projects.filter((p) => p.id !== project.id)], activeProjectId: project.id }));
-      },
-
-      setSpace(kind) {
-        const latest = get()
-          .projects.filter((p) => (p.kind ?? 'edit') === kind)
-          .sort((a, b) => (b.lastOpenedAt ?? 0) - (a.lastOpenedAt ?? 0))[0];
-        if (latest) get().setActiveProject(latest.id);
-        else if (kind === 'life') get().createProject(tr('يومي'), 'unknown', 'life');
-        else set({ activeProjectId: null });
       },
 
       setActiveProject(id) {
@@ -146,7 +143,7 @@ export const useProjectStore = create<ProjectState>()(
         if (!(minutes > 0)) return;
         set((s) => ({
           projects: s.projects.map((p) =>
-            p.id === id ? { ...p, totalFocusMinutes: Math.round(((p.totalFocusMinutes ?? 0) + minutes) * 10) / 10 } : p,
+            p.id === id ? { ...p, startedAt: p.startedAt ?? (p.totalFocusMinutes ? p.createdAt : Date.now()), totalFocusMinutes: Math.round(((p.totalFocusMinutes ?? 0) + minutes) * 10) / 10 } : p,
           ),
         }));
       },
@@ -204,7 +201,13 @@ export const useProjectStore = create<ProjectState>()(
 export const selectActiveProject = (s: ProjectState): EditorProject | null =>
   s.projects.find((p) => p.id === s.activeProjectId) ?? null;
 
-export const selectSpace = (s: ProjectState): SpaceKind => selectActiveProject(s)?.kind ?? 'edit';
+/** نوع العمل الآن: من المشروع المفتوح، وإلا من المساحة */
+export const selectSpace = (s: ProjectState): SpaceKind => {
+  const p = selectActiveProject(s);
+  if (p) return p.kind ?? 'edit';
+  const sp = useSpaceStore.getState();
+  return kindOf(sp.spaces.find((x) => x.id === sp.current));
+};
 
 /** مطابقة اسم مشروع قادم من عنوان نافذة برنامج المونتاج */
 export function findProjectByName(projects: EditorProject[], name: string, app: EditorAppType): EditorProject | undefined {

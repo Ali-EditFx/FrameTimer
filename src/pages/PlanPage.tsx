@@ -1,7 +1,9 @@
 /** خطة اليوم: خط وقت تعدّله، «طلعلي شي» يأخر الباقي، وبناء تلقائي من مهامك. */
 import { useEffect, useState } from 'react';
 import { BedDouble, BookOpen, Briefcase, Check, Coffee, Dumbbell, Footprints, MoonStar, PartyPopper, Plus, Trash2, Utensils, Wand2 } from 'lucide-react';
+import { Ico, IconPicker } from '@/components/Icons';
 import { Card, Empty, PageHeader, Pills } from '@/components/ui';
+import { type RoleId } from '@/data/spaces';
 import { runTool } from '@/lib/aiTools';
 import { clockTime, duration, k, tr } from '@/lib/i18n';
 import { PRAYER_LABEL, prayerTimes } from '@/lib/prayer';
@@ -9,6 +11,7 @@ import { useAppStore } from '@/store/useAppStore';
 import { PRAYERS, useFaithStore } from '@/store/useFaithStore';
 import { bedtimeAfter, buildPlan, endOf, insertNow, layout, newBlockId, todayBlocks, usePlanStore, type BlockKind, type PlanBlock } from '@/store/usePlanStore';
 import { useLifeStore } from '@/store/useLifeStore';
+import { shownSpaces, spaceIdOf, useSpaceStore } from '@/store/useSpaceStore';
 import { selectActiveProject, useProjectStore } from '@/store/useProjectStore';
 import { sessionsOf, sortTasks, useTaskStore } from '@/store/useTaskStore';
 import { cycleTimes, useTimerStore } from '@/store/useTimerStore';
@@ -32,6 +35,20 @@ const QUICK: Array<{ title: string; kind: BlockKind; minutes: number }> = [
   { title: k('قيلولة'), kind: 'sleep', minutes: 20 },
 ];
 const MAX_WORK_SESSIONS = 8;
+/** نوع المقطع واقتراحات الخطة حسب المساحات الظاهرة */
+const ROLE_KIND: Partial<Record<RoleId, BlockKind>> = { school: 'study', uni: 'study', everyday: 'out', sport: 'sport' };
+const ROLE_PLAN: Partial<Record<RoleId, Array<{ title: string; icon: string; minutes: number }>>> = {
+  school: [{ title: k('المدرسة'), icon: 'school', minutes: 300 }, { title: k('حل الواجب'), icon: 'pen', minutes: 45 }],
+  uni: [{ title: k('محاضرة'), icon: 'cap', minutes: 90 }, { title: k('مراجعة محاضرة'), icon: 'book', minutes: 45 }, { title: k('مختبر'), icon: 'flask', minutes: 120 }],
+  teacher: [{ title: k('حصة'), icon: 'school', minutes: 45 }, { title: k('تحضير درس'), icon: 'book', minutes: 45 }, { title: k('تصحيح الواجبات'), icon: 'list', minutes: 60 }],
+  editor: [{ title: k('تقطيع أولي'), icon: 'scissors', minutes: 90 }, { title: k('موشن'), icon: 'sparkles', minutes: 60 }, { title: k('تصوير'), icon: 'camera', minutes: 120 }],
+  designer: [{ title: k('تصميم'), icon: 'palette', minutes: 90 }],
+  freelance: [{ title: k('مكالمة عميل'), icon: 'phone', minutes: 30 }],
+  doctor: [{ title: k('مناوبة'), icon: 'stethoscope', minutes: 360 }],
+  engineer: [{ title: k('زيارة الموقع'), icon: 'hammer', minutes: 120 }],
+  dev: [{ title: k('برمجة'), icon: 'code', minutes: 90 }],
+  sport: [{ title: k('تمرين اليوم'), icon: 'dumbbell', minutes: 60 }],
+};
 const timeInput = (ts: number) => new Date(ts).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 
 export function PlanPage() {
@@ -46,6 +63,8 @@ export function PlanPage() {
   const [kind, setKind] = useState<BlockKind>('work');
   const [minutes, setMinutes] = useState(45);
   const [at, setAt] = useState('');
+  const [icon, setIcon] = useState<string | undefined>();
+  const spaces = shownSpaces(useSpaceStore());
   const blocks = todayBlocks(plan, now);
 
   const commit = (next: PlanBlock[], text: string) => {
@@ -64,11 +83,15 @@ export function PlanPage() {
     const focusMs = cycleTimes(useTimerStore.getState()).focusMs;
     const per = Math.round(focusMs / MIN);
     const active = selectActiveProject(useProjectStore.getState());
-    const open = sortTasks(useTaskStore.getState().tasks.filter((x) => x.status !== 'done' && x.projectId === active?.id));
-    const life = useTaskStore.getState().tasks.filter((x) => x.status !== 'done' && useProjectStore.getState().projects.find((p) => p.id === x.projectId)?.kind === 'life' && x.projectId !== active?.id);
+    const all = useTaskStore.getState().tasks.filter((x) => x.status !== 'done');
+    const { projects } = useProjectStore.getState();
+    const roleOf = (projectId: string) => spaces.find((s) => projects.some((p) => p.id === projectId && !p.archived && spaceIdOf(p) === s.id))?.role;
+    const kindFor = (projectId: string): BlockKind => ROLE_KIND[roleOf(projectId) ?? 'custom'] ?? 'work';
+    const look = (x: (typeof all)[number]) => ({ title: x.title, kind: kindFor(x.projectId), taskId: x.id, icon: x.image ?? x.icon });
+    // المشروع المفتوح أولاً، ثم أقدم مهام المساحات الظاهرة
     const items = [
-      ...open.flatMap((x) => Array.from({ length: Math.max(1, sessionsOf(x, focusMs) - (x.doneSessions ?? 0)) }, () => ({ title: x.title, minutes: per, kind: 'work' as const, taskId: x.id }))).slice(0, MAX_WORK_SESSIONS),
-      ...life.slice(0, 5).map((x) => ({ title: x.title, minutes: 20, kind: 'out' as const, taskId: x.id })),
+      ...sortTasks(all.filter((x) => x.projectId === active?.id)).flatMap((x) => Array.from({ length: Math.max(1, sessionsOf(x, focusMs) - (x.doneSessions ?? 0)) }, () => ({ ...look(x), minutes: per }))).slice(0, MAX_WORK_SESSIONS),
+      ...all.filter((x) => x.projectId !== active?.id && roleOf(x.projectId)).slice(0, 5).map((x) => ({ ...look(x), minutes: kindFor(x.projectId) === 'out' ? 20 : per })),
     ];
     if (!items.length) return notify(tr('ماكو مهام مفتوحة أرتبها. ضيف مهام أول.'), 'warn');
     const { sleep, wake } = useLifeStore.getState().profile;
@@ -85,10 +108,12 @@ export function PlanPage() {
       d.setHours(+at.slice(0, 2), +at.slice(3, 5), 0, 0);
       start = d.getTime();
     } else start = Math.max(Math.ceil(now / (5 * MIN)) * 5 * MIN, ...blocks.map(endOf));
-    commit(layout([...blocks, { id: newBlockId(), title: title.trim().slice(0, 120), kind, minutes, start, fixed: !!at }], Math.min(now, start)), tr('انضافت «{0}»', title.trim()));
+    commit(layout([...blocks, { id: newBlockId(), title: title.trim().slice(0, 120), kind, icon, minutes, start, fixed: !!at }], Math.min(now, start)), tr('انضافت «{0}»', title.trim()));
     setTitle('');
+    setIcon(undefined);
   };
 
+  const ideas = spaces.flatMap((s) => (ROLE_PLAN[s.role] ?? []).map((x) => ({ ...x, kind: ROLE_KIND[s.role] ?? ('work' as BlockKind) }))).slice(0, 6);
   const first = blocks.length ? Math.min(blocks[0].start, now) : now;
   return (
     <div className="ft-page flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
@@ -108,17 +133,15 @@ export function PlanPage() {
                 const live = b.start <= now && endOf(b) > now && !b.done;
                 const past = endOf(b) <= now && !b.done;
                 return (
-                  <li key={b.id} className={`ft-inset group relative flex items-center gap-3 overflow-hidden px-3 py-2.5 ${live ? 'border-accent!' : ''} ${b.done || past ? 'opacity-55' : ''}`} style={{ minHeight: Math.min(96, 44 + b.minutes / 3) }}>
-                    {live && <span className="bg-accent-soft absolute inset-y-0 start-0 transition-[width] duration-1000" style={{ width: `${((now - b.start) / (b.minutes * MIN)) * 100}%` }} />}
-                    <input type="time" className="ft-mono relative w-[82px] bg-transparent text-[13px] outline-none" value={timeInput(b.start)} aria-label={tr('وقت «{0}»', b.title || tr(meta.label))} onChange={(e) => {
+                  <li key={b.id} className={`ft-inset group relative flex items-center gap-3 px-3 py-2.5 focus-within:z-10 ${live ? 'border-accent!' : ''} ${b.done || past ? 'opacity-55' : ''}`} style={{ minHeight: Math.min(96, 44 + b.minutes / 3) }}>
+                    {live && <span className="bg-accent-soft absolute inset-y-0 start-0 rounded-[inherit] transition-[width] duration-1000" style={{ width: `${((now - b.start) / (b.minutes * MIN)) * 100}%` }} />}
+                    <input type="time" className="ft-mono relative w-[104px] shrink-0 bg-transparent text-[13px] outline-none" value={timeInput(b.start)} aria-label={tr('وقت «{0}»', b.title || tr(meta.label))} onChange={(e) => {
                       if (!e.target.value) return;
                       const d = new Date(b.start);
                       d.setHours(+e.target.value.slice(0, 2), +e.target.value.slice(3, 5));
                       plan.setBlocks(layout(blocks.map((x) => (x.id === b.id ? { ...x, start: d.getTime(), fixed: true } : x)), first));
                     }} />
-                    <span className="relative grid h-8 w-8 shrink-0 place-items-center rounded-full" style={{ color: meta.hue, background: `color-mix(in srgb, ${meta.hue} 15%, transparent)` }}>
-                      <meta.Icon size={16} strokeWidth={1.8} />
-                    </span>
+                    <IconPicker value={b.icon} color={meta.hue} fallback={<meta.Icon size={17} strokeWidth={1.8} />} onChange={(v) => plan.patch(b.id, { icon: v })} />
                     <span className={`relative min-w-0 flex-1 truncate text-[14.5px] ${b.done ? 'line-through' : ''}`} dir="auto">
                       {b.title || tr(meta.label)}
                     </span>
@@ -156,7 +179,20 @@ export function PlanPage() {
           <Card>
             <span className="ft-section-title">{tr('ضيف للخطة')}</span>
             <form className="flex flex-col gap-2.5" onSubmit={(e) => (e.preventDefault(), add())}>
-              <input className="ft-input" dir="auto" value={title} placeholder={tr('شنو؟')} aria-label={tr('شنو؟')} onChange={(e) => setTitle(e.target.value)} />
+              {ideas.length > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {ideas.map((x) => (
+                    <button key={x.title} type="button" className="ft-chip hover:border-accent" onClick={() => (setTitle(tr(x.title)), setIcon(x.icon), setKind(x.kind), setMinutes(x.minutes))}>
+                      <Ico name={x.icon} size={14} />
+                      {tr(x.title)}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <div className="flex gap-2">
+                <IconPicker value={icon} onChange={setIcon} />
+                <input className="ft-input min-w-0 flex-1" dir="auto" value={title} placeholder={tr('شنو؟')} aria-label={tr('شنو؟')} onChange={(e) => setTitle(e.target.value)} />
+              </div>
               <select className="ft-input" value={kind} aria-label={tr('النوع')} onChange={(e) => setKind(e.target.value as BlockKind)}>
                 {(Object.keys(KIND_META) as BlockKind[]).map((x) => (
                   <option key={x} value={x}>
@@ -164,7 +200,7 @@ export function PlanPage() {
                   </option>
                 ))}
               </select>
-              <Pills label={tr('المدة')} value={String(minutes)} onChange={(v) => setMinutes(+v)} options={['15', '30', '45', '60', '90'].map((m) => ({ id: m, label: m }))} />
+              <Pills label={tr('المدة')} value={String(minutes)} onChange={(v) => setMinutes(+v)} options={[...new Set([15, 30, 45, 60, 90, minutes])].sort((a, b) => a - b).map((m) => ({ id: String(m), label: String(m) }))} />
               <label className="flex items-center gap-2 text-[13px]">
                 <span className="text-muted flex-1">{tr('بوقت ثابت؟ (اختياري)')}</span>
                 <input type="time" className="ft-input w-32!" value={at} onChange={(e) => setAt(e.target.value)} />

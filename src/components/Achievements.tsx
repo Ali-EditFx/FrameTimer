@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Award, Check } from 'lucide-react';
 import { Pills } from '@/components/ui';
 import { ACHIEVEMENTS, GROUP_LABEL, METRIC_LABEL, metricsOf, moreMetrics, type Group } from '@/data/achievements';
+import { celebrate } from '@/lib/celebrate';
 import { tr } from '@/lib/i18n';
 import { useAlbumStore } from '@/store/useAlbumStore';
 import { useDailyStore, type DayType } from '@/store/useDailyStore';
@@ -16,7 +17,8 @@ import { useFocusStatsStore } from '@/store/storage';
 
 /** نوع يومك يحدد أي إنجازات تطلع أول */
 const DAY_GROUP: Record<DayType, Group> = { work: 'edit', busy: 'edit', freelance: 'freelance', study: 'study', rest: 'life', sleep: 'health', custom: 'life' };
-const FOLD = 12;
+const FOLD = 24;
+const GROUP_COLOR: Record<string, string> = { edit: '#ff7a45', freelance: '#f2b33d', study: '#6f7dff', life: '#5fb98a', health: '#2bb3a3', faith: '#c9a44c' };
 
 export function Achievements() {
   const daily = useFocusStatsStore((s) => s.daily);
@@ -65,10 +67,10 @@ export function Achievements() {
         {shown.map(({ a, got, value, ready, ratio }) => {
           const name = a.name ? tr(a.name) : `${tr(METRIC_LABEL[a.metric])}: ${a.target}`;
           return (
-            <li key={a.id} className={`ft-glass flex items-center gap-3 p-3 ${ready ? 'ring-accent ring-2' : ''} ${got ? 'opacity-70' : ''}`}>
-              <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-full ${got || ready ? 'bg-accent text-accent-fg' : 'bg-well text-faint'}`}>{got ? <Check size={18} /> : <Award size={18} />}</span>
+            <li key={a.id} className={`ft-glass ft-tilt flex items-center gap-3 p-3 ${ready ? 'ring-accent ring-2' : ''} ${got ? 'opacity-70' : ''}`}>
+              <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-full ${got || ready ? 'ft-medal text-white' : 'bg-well text-faint'}`} style={{ '--c': GROUP_COLOR[a.group] ?? 'var(--ft-accent)' } as React.CSSProperties}>{got ? <Check size={18} /> : <Award size={18} />}</span>
               <span className="flex min-w-0 flex-1 flex-col gap-1">
-                <span className="truncate text-[13.5px] font-medium" title={name}>{name}</span>
+                <span className="line-clamp-2 text-[13.5px] leading-tight font-medium first-letter:uppercase" title={name}>{name}</span>
                 <span className="text-muted text-[12px]">
                   <span className="ft-mono" dir="ltr">{got ? a.target : value} / {a.target}</span> {a.name ? tr(METRIC_LABEL[a.metric]) : ''}
                 </span>
@@ -79,7 +81,7 @@ export function Achievements() {
                 )}
               </span>
               {ready ? (
-                <button type="button" className="ft-btn ft-btn-primary ft-pop h-8! shrink-0 text-[12.5px]!" onClick={() => claim(a.id, a.points, name)}>
+                <button type="button" className="ft-btn ft-btn-primary ft-pop h-8! shrink-0 text-[12.5px]!" onClick={() => (claim(a.id, a.points, name), celebrate(name, 'star', GROUP_COLOR[a.group], a.points))}>
                   {tr('خذ +{0}', a.points)}
                 </button>
               ) : (

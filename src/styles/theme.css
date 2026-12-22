@@ -468,10 +468,6 @@ textarea,
  * الصفحات
  * ============================================================ */
 
-.ft-page {
-  animation: ft-fade-in var(--ft-dur) var(--ft-ease);
-}
-
 /* أيقونة اتجاهية: مرسومة لليسار، تنقلب بالإنجليزي */
 [dir='rtl'] .ft-rtl-flip,
 [dir='ltr'] .ft-flip {
@@ -634,10 +630,6 @@ textarea,
   border-radius: 6px;
   transition: width 500ms linear;
 }
-.ft-page {
-  animation-duration: 300ms;
-}
-
 [data-motion='calm'] * {
   animation-delay: 0ms !important;
 }
@@ -668,13 +660,6 @@ textarea,
   height: 32px;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  * {
-    transition-duration: 0ms !important;
-    animation-duration: 0ms !important;
-  }
-}
-
 /* نص الأدعية والآيات: خط ويندوز يدعم رموز المصحف */
 .ft-scripture {
   font-family: 'Sakkal Majalla', 'Traditional Arabic', 'Segoe UI', serif;
@@ -697,3 +682,141 @@ select option:checked {
   background-color: var(--ft-accent);
   color: var(--ft-accent-fg);
 }
+
+/* شريط عمل بلا نسبة معروفة */
+@keyframes ft-busy {
+  from {
+    inset-inline-start: -35%;
+  }
+  to {
+    inset-inline-start: 100%;
+  }
+}
+.ft-busy {
+  animation: ft-busy 1.3s ease-in-out infinite;
+}
+
+/* تظليل الآية: يُضرب لونه بلون الورق، فلا يغطي حركات السطر الذي فوقه أو تحته */
+.ft-ayah {
+  mix-blend-mode: multiply;
+  border-radius: 5px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  transition: background-color 400ms;
+}
+
+/* ============================================================
+ * الانتقالات بين الصفحات وأوراق المصحف — تُشغَّل من lib/transition.ts
+ * الاسم يوضع أثناء الانتقال فقط، حتى لا تنحبس النوافذ المنبثقة داخل الصفحة
+ * ============================================================ */
+html[data-vt]:not([data-vt^='leaf']) main { view-transition-name: ft-main; }
+html[data-vt^='leaf'] .ft-leaf[data-side='right'] { view-transition-name: ft-leaf-right; }
+html[data-vt^='leaf'] .ft-leaf[data-side='left'] { view-transition-name: ft-leaf-left; }
+html[data-vt^='leaf']::view-transition-old(root),
+html[data-vt^='leaf']::view-transition-new(root) { animation: none; }
+html[data-vt^='leaf']::view-transition-old(root) { display: none; }
+html[data-vt]::view-transition-old(ft-main),
+html[data-vt]::view-transition-new(ft-main),
+html[data-vt]::view-transition-old(ft-leaf-right),
+html[data-vt]::view-transition-new(ft-leaf-right),
+html[data-vt]::view-transition-old(ft-leaf-left),
+html[data-vt]::view-transition-new(ft-leaf-left) { mix-blend-mode: normal; }
+
+/* صفحة عادية: القديمة ترجع للخلف، والجديدة تدخل من جهة النهاية */
+/* الظهور والاختفاء بنفس المدة وبجمع الضوء، فلا تعتم الشاشة في منتصف الانتقال */
+@keyframes ft-vt-out { to { opacity: 0; } }
+@keyframes ft-vt-in { from { opacity: 0; } }
+@keyframes ft-vt-back { to { transform: perspective(1600px) translateZ(-160px); } }
+@keyframes ft-vt-enter { from { transform: perspective(1600px) translateX(var(--vt-x)) rotateY(var(--vt-r)); } }
+html { --vt-x: -70px; --vt-r: 9deg; }
+html[dir='ltr'] { --vt-x: 70px; --vt-r: -9deg; }
+html[data-vt='page']::view-transition-old(ft-main) { mix-blend-mode: plus-lighter; animation: ft-vt-out 240ms linear both, ft-vt-back 240ms ease-in both; }
+html[data-vt='page']::view-transition-new(ft-main) { mix-blend-mode: plus-lighter; animation: ft-vt-in 240ms linear both, ft-vt-enter 460ms cubic-bezier(0.2, 0.9, 0.25, 1) both; }
+
+/* الدفتر: غلاف ينفتح من كعبه، ويُغلق عند الرجوع */
+@keyframes ft-vt-cover { from { transform: perspective(2200px) rotateY(var(--vt-cover)); filter: brightness(0.45); } }
+@keyframes ft-vt-far { from { opacity: 0.2; transform: scale(0.9); } }
+html { --vt-spine: 100% 50%; --vt-cover: -96deg; }
+html[dir='ltr'] { --vt-spine: 0% 50%; --vt-cover: 96deg; }
+html[data-vt='book-open']::view-transition-old(ft-main) { animation: ft-vt-far 760ms ease reverse both; }
+html[data-vt='book-open']::view-transition-new(ft-main) { transform-origin: var(--vt-spine); animation: ft-vt-cover 820ms cubic-bezier(0.2, 0.75, 0.2, 1) both; }
+html[data-vt='book-close']::view-transition-old(ft-main) { z-index: 1; transform-origin: var(--vt-spine); animation: ft-vt-cover 560ms ease-in reverse both; }
+html[data-vt='book-close']::view-transition-new(ft-main) { animation: ft-vt-far 620ms ease both; }
+
+/* المصحف: ينفتح من وسطه إلى الجانبين، ويُضمّ عند الرجوع */
+@keyframes ft-vt-halves { from { clip-path: inset(7% 50% round 14px); transform: scale(0.9); filter: brightness(1.7) sepia(0.5); } }
+html[data-vt='quran-open']::view-transition-old(ft-main) { animation: ft-vt-far 640ms ease reverse both; }
+html[data-vt='quran-open']::view-transition-new(ft-main) { animation: ft-vt-halves 860ms cubic-bezier(0.3, 0.8, 0.2, 1) both; }
+html[data-vt='quran-close']::view-transition-old(ft-main) { z-index: 1; animation: ft-vt-halves 480ms ease-in reverse both; }
+html[data-vt='quran-close']::view-transition-new(ft-main) { animation: ft-vt-far 560ms ease both; }
+
+/* تقليب ورقة: ترتفع الورقة حول كعب الكتاب نصف الدورة، ثم تنزل الجديدة في الجهة الأخرى */
+@keyframes ft-vt-lift-left { to { transform: perspective(2000px) rotateY(90deg); filter: brightness(0.7); } }
+@keyframes ft-vt-lift-right { to { transform: perspective(2000px) rotateY(-90deg); filter: brightness(0.7); } }
+@keyframes ft-vt-stay { from, to { opacity: 1; } }
+html[data-vt^='leaf']::view-transition-old(ft-leaf-left),
+html[data-vt^='leaf']::view-transition-new(ft-leaf-left) { transform-origin: 100% 50%; animation: ft-vt-stay 640ms both; }
+html[data-vt^='leaf']::view-transition-old(ft-leaf-right),
+html[data-vt^='leaf']::view-transition-new(ft-leaf-right) { transform-origin: 0% 50%; animation: ft-vt-stay 640ms both; }
+html[data-vt='leaf-next']::view-transition-old(ft-leaf-left) { z-index: 1; animation: ft-vt-lift-left 320ms ease-in both; }
+html[data-vt='leaf-next']::view-transition-new(ft-leaf-right) { animation: ft-vt-lift-right 320ms ease-out 320ms reverse both; }
+html[data-vt='leaf-prev']::view-transition-old(ft-leaf-right) { z-index: 1; animation: ft-vt-lift-right 320ms ease-in both; }
+html[data-vt='leaf-prev']::view-transition-new(ft-leaf-left) { animation: ft-vt-lift-left 320ms ease-out 320ms reverse both; }
+
+/* المشاريع كملفات ورق: الورقة تطلع عند المرور، والغلاف يميل قليلاً */
+.ft-folder { position: relative; perspective: 900px; height: 190px; }
+.ft-folder-body { position: absolute; inset: 14px 0 0; display: block; width: 100%; text-align: start; transform-style: preserve-3d; border-radius: 4px 14px 14px 14px; background: color-mix(in srgb, var(--c) 62%, #14110e); box-shadow: 0 10px 24px -14px rgb(0 0 0 / 0.7); }
+.ft-folder-body::before { content: ''; position: absolute; inset-inline-start: 0; top: -14px; width: 42%; height: 18px; border-radius: 10px 10px 0 0; background: color-mix(in srgb, var(--c) 62%, #14110e); }
+.ft-folder-paper { position: absolute; inset: 8px 10px 40px; display: grid; place-items: center; overflow: hidden; border-radius: 8px; background: #f6f1e8; color: color-mix(in srgb, var(--c) 70%, #333); transition: transform 0.35s var(--ft-ease); }
+.ft-folder-paper img { width: 100%; height: 100%; object-fit: cover; }
+.ft-folder-front { position: absolute; inset: auto 0 0; display: flex; min-height: 84px; flex-direction: column; justify-content: flex-end; gap: 6px; padding: 12px 14px; border-radius: 10px 10px 14px 14px; color: #fff; text-shadow: 0 1px 2px rgb(0 0 0 / 0.35); background: linear-gradient(170deg, color-mix(in srgb, var(--c) 78%, #14110e), color-mix(in srgb, var(--c) 55%, #14110e)); transform-origin: 50% 100%; transition: transform 0.35s var(--ft-ease); }
+.ft-folder:hover .ft-folder-front, .ft-folder:focus-within .ft-folder-front { transform: rotateX(-24deg); }
+.ft-folder:hover .ft-folder-paper, .ft-folder:focus-within .ft-folder-paper { transform: translateY(-12px); }
+
+/* ميل خفيف ثلاثي الأبعاد للبطاقات، وميدالية معدنية، واحتفال الإنجاز */
+.ft-tilt { transition: transform 0.3s var(--ft-ease), box-shadow 0.3s var(--ft-ease); }
+.ft-tilt:hover { transform: perspective(800px) rotateX(3deg) rotateY(-4deg) translateY(-3px); box-shadow: 0 18px 34px -20px rgb(0 0 0 / 0.75); }
+[dir='rtl'] .ft-tilt:hover { transform: perspective(800px) rotateX(3deg) rotateY(4deg) translateY(-3px); }
+.ft-medal { background: radial-gradient(circle at 32% 28%, color-mix(in srgb, var(--c) 45%, #fff), var(--c) 48%, color-mix(in srgb, var(--c) 60%, #000)); box-shadow: inset 0 0 0 2px rgb(255 255 255 / 0.28), 0 6px 16px -8px var(--c); }
+.ft-party { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; overflow: hidden; perspective: 1100px; background: radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--c) 30%, rgb(10 8 6 / 0.82)), rgb(10 8 6 / 0.86) 65%); color: #fff; animation: ft-fade-in 0.25s both; }
+.ft-party > i { position: absolute; top: -30px; border-radius: 2px; animation: ft-confetti linear infinite both; }
+.ft-party-card { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 24px; text-align: center; animation: ft-party-in 0.7s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
+.ft-party-medal { display: grid; width: 120px; height: 120px; place-items: center; border-radius: 50%; animation: ft-medal-spin 1.5s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@keyframes ft-confetti { to { transform: translate3d(var(--dx), 108vh, 0) rotate3d(1, 0.6, 0.3, var(--r)); } }
+@keyframes ft-party-in { from { opacity: 0; transform: translateY(40px) scale(0.7); } }
+@keyframes ft-medal-spin { from { transform: rotateY(-900deg) scale(0.3); } to { transform: rotateY(0) scale(1); } }
+
+/* الألبوم: رف كتب، وكتاب مفتوح بصفحتين */
+.ft-shelf { --w: calc(158px * var(--z, 1)); --dir: 1; display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(var(--w) + 34px), 1fr)); gap: 34px 14px; padding: 16px 12px 28px; justify-items: center; }
+[dir='rtl'] .ft-shelf { --dir: -1; }
+.ft-book { display: flex; width: var(--w); flex-direction: column; gap: 16px; perspective: 1100px; }
+.ft-book-body { position: relative; display: block; width: 100%; aspect-ratio: 3 / 4; transform-style: preserve-3d; transform: rotateY(calc(var(--dir) * 24deg)) rotateX(3deg); transition: transform 0.55s var(--ft-ease); }
+.ft-book-page, .ft-book-cover { position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden; border-radius: 3px 8px 8px 3px; }
+[dir='rtl'] .ft-book-page, [dir='rtl'] .ft-book-cover { border-radius: 8px 3px 3px 8px; }
+.ft-book-page { inset: 4px; background: #f6f1e8; color: #55483c; box-shadow: calc(var(--dir) * 3px) 2px 0 -1px #e7dfd1, calc(var(--dir) * 6px) 4px 0 -2px #d8cebd, 0 22px 30px -16px rgb(0 0 0 / 0.75); }
+.ft-book-page img, .ft-book-cover img { width: 100%; height: 100%; object-fit: cover; }
+.ft-book-cover { z-index: 1; color: #fff; background: linear-gradient(150deg, color-mix(in srgb, var(--c) 82%, #14110e), color-mix(in srgb, var(--c) 48%, #14110e)); box-shadow: inset calc(var(--dir) * 9px) 0 10px -8px rgb(0 0 0 / 0.55); transform-origin: calc(50% - var(--dir) * 50%) 50%; transform: translateZ(16px); transition: transform 0.65s var(--ft-ease); }
+.ft-book-title { position: absolute; inset: auto 0 0; display: -webkit-box; overflow: hidden; padding: 28px 12px 12px; font-size: 14px; line-height: 1.45; font-weight: 600; text-align: start; -webkit-box-orient: vertical; -webkit-line-clamp: 3; background: linear-gradient(transparent, rgb(0 0 0 / 0.72)); }
+.ft-book-spine { position: absolute; inset-block: 0; inset-inline-start: 0; width: 16px; background: color-mix(in srgb, var(--c) 38%, #14110e); transform-origin: calc(50% - var(--dir) * 50%) 50%; transform: translateZ(16px) rotateY(calc(var(--dir) * 90deg)); }
+.ft-book:hover .ft-book-body, .ft-book:focus-visible .ft-book-body { transform: rotateY(calc(var(--dir) * 12deg)) translateY(-8px); }
+.ft-book:hover .ft-book-cover, .ft-book:focus-visible .ft-book-cover { transform: translateZ(16px) rotateY(calc(var(--dir) * -52deg)); }
+.ft-shelf[data-flat='true'] .ft-book-body, .ft-shelf[data-flat='true'] .ft-book-cover { transform: none; }
+.ft-shelf[data-flat='true'] .ft-book-spine { display: none; }
+.ft-openbook { display: grid; min-width: min(100%, 640px); grid-template-columns: 1fr 1fr; border-radius: 14px; background: var(--ft-bg-panel); box-shadow: 0 0 0 1px var(--ft-border), 0 6px 0 -2px color-mix(in srgb, var(--ft-bg-panel) 80%, #000), 0 12px 0 -5px color-mix(in srgb, var(--ft-bg-panel) 65%, #000), 0 30px 44px -26px rgb(0 0 0 / 0.8); margin-bottom: 22px; }
+.ft-leaf { min-width: 0; background: var(--ft-bg-panel); border-radius: inherit; }
+.ft-openbook[data-flat='false'] .ft-leaf:first-child { border-start-end-radius: 0; border-end-end-radius: 0; background-image: linear-gradient(to left, transparent 88%, rgb(0 0 0 / 0.28)); }
+.ft-openbook[data-flat='false'] .ft-leaf:last-child { border-start-start-radius: 0; border-end-start-radius: 0; background-image: linear-gradient(to right, transparent 88%, rgb(0 0 0 / 0.28)); }
+[dir='ltr'] .ft-openbook[data-flat='false'] .ft-leaf:first-child { background-image: linear-gradient(to right, transparent 88%, rgb(0 0 0 / 0.28)); }
+[dir='ltr'] .ft-openbook[data-flat='false'] .ft-leaf:last-child { background-image: linear-gradient(to left, transparent 88%, rgb(0 0 0 / 0.28)); }
+.ft-openbook[data-flat='true'] { gap: 16px; background: none; box-shadow: none; }
+.ft-openbook[data-flat='true'] .ft-leaf { box-shadow: 0 0 0 1px var(--ft-border); }
+@media (max-width: 900px) { .ft-openbook { grid-template-columns: 1fr; } }
+/* كتابة على أسطر دفتر */
+.ft-ruled { width: 100%; resize: vertical; border: 0; outline: none; padding: 0 4px; font-size: 14px; line-height: 32px; background: repeating-linear-gradient(transparent 0 31px, var(--ft-border) 31px 32px); background-attachment: local; }
+
+/* ذكر جديد: يقترب من العمق بهدوء */
+.ft-dhikr { animation: ft-dhikr 0.5s var(--ft-ease) both; }
+@keyframes ft-dhikr { from { opacity: 0; transform: perspective(1200px) translateZ(-90px) rotateX(5deg); } }
+
+.ft-breath { position: fixed; inset: 0; z-index: 70; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px; color: #eef7f1; background: radial-gradient(circle at 50% 45%, #1f4536, #0d1a15 72%); animation: ft-fade-in 0.5s both; }
+.ft-breath-ring { position: absolute; border-radius: 50%; background: color-mix(in srgb, #7cc3a0 20%, transparent); box-shadow: 0 0 60px color-mix(in srgb, #7cc3a0 22%, transparent), inset 0 0 0 1px rgb(255 255 255 / 0.14); transition-property: transform; transition-timing-function: ease-in-out; }

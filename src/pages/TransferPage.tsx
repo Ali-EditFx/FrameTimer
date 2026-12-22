@@ -5,7 +5,7 @@
 import { useEffect, useState } from 'react';
 import { ArrowDownToLine, ArrowUpFromLine, FileUp, Timer as TimerIcon, Trash2, Wifi } from 'lucide-react';
 import { Switch } from '@/components/FocusLockMenu';
-import { Card, PageHeader } from '@/components/ui';
+import { Card, PageHeader, Pills } from '@/components/ui';
 import { PhoneConnectPanel } from '@/components/PhoneBridgeModal';
 import { PhoneInboxPanel } from '@/components/PhoneInboxPanel';
 import { ft } from '@/lib/bridge';
@@ -163,19 +163,33 @@ function NoRouter() {
 }
 
 export function TransferPage() {
+  const phone = useCompanionStore((s) => s.phoneOnline);
+  const known = useCompanionStore((s) => !!s.phoneSeenAt);
+  const [picked, setPicked] = useState<'files' | 'link' | null>(null);
+  // من ربط هاتفه سابقاً يفتح على الملفات مباشرة
+  const view = picked ?? (phone || known ? 'files' : 'link');
   return (
     <div className="ft-page flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
-      <PageHeader title={tr('النقل مع التلفون')} subtitle={tr('بالاتجاهين، بالشبكة المحلية — بدون إنترنت وبدون تطبيق')} />
-      <div className="grid grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] gap-4">
+      <PageHeader title={tr('النقل مع التلفون')} subtitle={tr('بالاتجاهين، بالشبكة المحلية — بدون إنترنت وبدون تطبيق')}>
+        <span className={`ft-chip ${phone ? 'text-ok!' : ''}`}>
+          <span className={`h-2 w-2 rounded-full ${phone ? 'bg-ok' : 'bg-line-strong'}`} />
+          {phone ? tr('الهاتف متصل الآن') : tr('الهاتف غير متصل')}
+        </span>
+        <Pills<'files' | 'link'> label={tr('العرض')} value={view} onChange={setPicked} options={[{ id: 'files', label: tr('إرسال واستقبال') }, { id: 'link', label: tr('ربط الهاتف') }]} />
+      </PageHeader>
+      {view === 'link' ? (
+      <div className="ft-stagger grid grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] items-start gap-4 max-[1000px]:grid-cols-1">
         <section className="ft-glass p-5" aria-label={tr('ربط التلفون')}>
           <PhoneConnectPanel />
         </section>
         <div className="flex flex-col gap-4">
           <PhoneRemote />
-          <SendToPhone />
           <NoRouter />
         </div>
       </div>
+      ) : (
+      <div className="ft-stagger grid grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)] items-start gap-4 max-[1000px]:grid-cols-1">
+        <SendToPhone />
       <section className="ft-glass flex flex-col gap-3 p-5" aria-label={tr('من التلفون للحاسبة')}>
         <div className="flex items-center gap-2">
           <ArrowDownToLine size={16} className="text-accent" />
@@ -184,6 +198,8 @@ export function TransferPage() {
         <Incoming />
         <PhoneInboxPanel />
       </section>
+      </div>
+      )}
     </div>
   );
 }

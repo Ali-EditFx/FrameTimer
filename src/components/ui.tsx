@@ -1,5 +1,6 @@
 /** عناصر مشتركة للصفحات الجديدة: رأس الصفحة مع رجوع، نافذة، عدّاد +/−، اختيار مقسّم. */
 import { useEffect, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { ArrowRight, Minus, Plus, X } from 'lucide-react';
 import { tr } from '@/lib/i18n';
 import { useAppStore } from '@/store/useAppStore';
@@ -44,7 +45,8 @@ export function Modal({ label, onClose, children, width = 'max-w-lg' }: { label:
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
-  return (
+  // خارج مكان الاستدعاء: الأب ذو التأثير الزجاجي (شريط العنوان مثلاً) يحبس النوافذ الثابتة داخله
+  return createPortal(
     <div
       className="fixed inset-0 z-50 grid place-items-center bg-black/55 p-6"
       style={{ top: 'var(--ft-titlebar-h)' }}
@@ -65,7 +67,8 @@ export function Modal({ label, onClose, children, width = 'max-w-lg' }: { label:
         </div>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

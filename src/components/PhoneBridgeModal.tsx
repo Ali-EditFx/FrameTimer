@@ -90,7 +90,7 @@ function PhoneBridgeBody() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div>
+      <div className="flex flex-col gap-4">
         {/* الرأس */}
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2.5">
@@ -131,7 +131,9 @@ function PhoneBridgeBody() {
 
               <CopyField value={info.phoneUrl} />
 
-              <div className="grid grid-cols-2 gap-2 text-[12.5px]">
+              <details className="flex flex-col gap-3">
+              <summary className="text-muted hover:text-fg cursor-pointer text-[12.5px]">{tr('تفاصيل الاتصال وحل المشاكل')}</summary>
+              <div className="mt-3 grid grid-cols-2 gap-2 text-[12.5px]">
                 <InfoTile icon={<FolderInput size={14} strokeWidth={1.6} />} label={tr('وجهة الملفات')}>
                   {project ? project.name : tr('لا يوجد مشروع نشط — «{0}»', PHONE_INBOX_PROJECT_NAME)}
                 </InfoTile>
@@ -161,7 +163,10 @@ function PhoneBridgeBody() {
                 </InfoTile>
               </div>
 
-              <FirewallHelp port={info.port} />
+              <div className="mt-3">
+                <FirewallHelp port={info.port} />
+              </div>
+              </details>
 
               <div className="flex items-center justify-between gap-2 border-t border-line pt-3">
                 <span className="text-faint text-[11.5px]">{tr('الرمز ثابت حتى يبقى التلفون مربوط — لا تشاركه ويا أحد')}</span>

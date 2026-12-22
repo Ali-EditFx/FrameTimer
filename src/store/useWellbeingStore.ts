@@ -16,7 +16,8 @@ export const FATIGUE_MINUTES = 180;
 export const SAVE_REMINDER_DEFAULT_MIN = 15;
 export const SAVE_TOAST_MS = 4000;
 const MAX_NOTES = 200;
-const MAX_SLEEP_LOG = 120;
+// سنتان، حتى يصحّ تقرير السنة
+const MAX_SLEEP_LOG = 800;
 
 export function todayKey(d = new Date()): string {
   const p = (n: number) => String(n).padStart(2, '0');

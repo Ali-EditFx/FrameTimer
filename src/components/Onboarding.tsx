@@ -1,4 +1,4 @@
-/** أسئلة البداية: خمس شاشات قصيرة، كلها تنتخطى وتتغير بعدين من «أنت» والإعدادات. */
+/** أسئلة البداية: شاشات قصيرة، كلها تنتخطى وتتغير بعدين من «أنت» والإعدادات. */
 import { useState, type ReactNode } from 'react';
 import { Check } from 'lucide-react';
 import { AppLogo } from '@/components/brand/AppLogo';
@@ -9,6 +9,9 @@ import { k, lang, tr, type Lang } from '@/lib/i18n';
 import { switchLang } from '@/lib/switchLang';
 import { CitySearch } from '@/components/CitySearch';
 import { ProfileForm } from '@/pages/MePage';
+import { RolePicker } from '@/components/Spaces';
+import { openSpace } from '@/lib/spaces';
+import { useSpaceStore } from '@/store/useSpaceStore';
 import { useFaithStore } from '@/store/useFaithStore';
 import { HABIT_IDEAS, newLifeId, useLifeStore, type ReminderId } from '@/store/useLifeStore';
 import { createReward, newRewardId, useRewardStore } from '@/store/useRewardStore';
@@ -92,6 +95,7 @@ const Line = ({ title, hint, children }: { title: string; hint?: string; childre
 
 export function Onboarding() {
   const life = useLifeStore();
+  const spaces = useSpaceStore((s) => s.spaces);
   const faith = useFaithStore();
   const crash = useSystemStore((s) => s.crashReports);
   const setSystem = useSystemStore((s) => s.set);
@@ -99,6 +103,8 @@ export function Onboarding() {
   const [games, setGames] = useState<'idle' | 'busy' | number>('idle');
 
   const finish = () => {
+    // دور واحد ⇒ يفتح عليه مباشرة، وأكثر ⇒ «الكل»
+    openSpace(spaces.length === 1 ? spaces[0].id : 'all');
     life.finishOnboarding();
     useAppStore.getState().notify(tr('كل شيء جاهز. يمكنك تغيير أي شيء لاحقاً من الإعدادات.'), 'ok');
   };
@@ -119,8 +125,17 @@ export function Onboarding() {
         </>
       ),
     },
-    { title: tr('من أنت؟'), body: <ProfileForm /> },
-    { title: tr('بأي برنامج تعمل؟'), body: <WorkAppsStep /> },
+    {
+      title: tr('من أنت؟'),
+      body: (
+        <>
+          <p className="text-muted text-[14.5px] leading-relaxed">{tr('اختر كل ما ينطبق عليك. لكل دور مساحة بمهامه وصفحاته، وتنتقل بينها بضغطة أو تجمعها في «الكل».')}</p>
+          <RolePicker />
+        </>
+      ),
+    },
+    { title: tr('عرّفنا بنفسك'), body: <ProfileForm /> },
+    ...(spaces.some((s) => ['editor', 'designer', 'freelance', 'dev', 'engineer', 'custom'].includes(s.role)) ? [{ title: tr('بأي برنامج تعمل؟'), body: <WorkAppsStep /> }] : []),
     {
       title: tr('القسم الديني (للمسلمين)'),
       body: (

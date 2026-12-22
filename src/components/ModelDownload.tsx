@@ -1,7 +1,7 @@
 /** اختيار موديل المساعد: ثلاث خيارات ينزل منها المستخدم اللي يناسبه. ماكو شي ينزل وحده. */
 import { useEffect, useState } from 'react';
 import { Check, Download, Trash2 } from 'lucide-react';
-import { AI_MODELS } from '@/data/aiModels';
+import { AI_MODELS, visionId } from '@/data/aiModels';
 import { ft } from '@/lib/bridge';
 import { tr } from '@/lib/i18n';
 import { useAppStore } from '@/store/useAppStore';
@@ -22,6 +22,7 @@ export function ModelPicker({ status, refresh }: { status: AiStatus; refresh(): 
   const notify = useAppStore((s) => s.notify);
   const [busy, setBusy] = useState(false);
   const [device, setDevice] = useState<Device>(guess);
+  const [withVision, setWithVision] = useState(false);
   const best = DEVICES.find((x) => x.id === device)!.pick;
   const d = status.download;
   const active = !!d || busy;
@@ -36,7 +37,8 @@ export function ModelPicker({ status, refresh }: { status: AiStatus; refresh(): 
   const start = async (id: string) => {
     setBusy(true);
     refresh();
-    const res = await ft!.ai.download(id);
+    let res = await ft!.ai.download(id);
+    if (res.ok && withVision && AI_MODELS.some((m) => m.id === id && m.vision)) res = await ft!.ai.download(visionId(id));
     setBusy(false);
     notify(res.ok ? tr('الموديل جاهز') : (res.error ?? tr('ما نزل الموديل')), res.ok ? 'ok' : 'warn');
     refresh();
@@ -57,7 +59,8 @@ export function ModelPicker({ status, refresh }: { status: AiStatus; refresh(): 
     <div className="grid w-full grid-cols-[repeat(auto-fit,minmax(210px,1fr))] gap-3">
       {AI_MODELS.map((m) => ({ ...m, recommended: m.id === best })).map((m) => {
         const have = status.have.includes(m.id);
-        const mine = d?.id === m.id;
+        const mine = d?.id === m.id || d?.id === visionId(m.id);
+        const sees = status.have.includes(visionId(m.id));
         return (
           <article key={m.id} className={`ft-inset ft-lift flex flex-col gap-2 p-4 text-start ${m.recommended ? 'border-accent!' : ''}`}>
             <div className="flex items-center gap-2">
@@ -70,6 +73,19 @@ export function ModelPicker({ status, refresh }: { status: AiStatus; refresh(): 
               <br />
               {tr('يحتاج حوالي {0} جيجا من ذاكرة كرت الشاشة أو الرام', m.needGb)}
             </p>
+            {m.vision && !mine && !have && (
+              <label className="flex cursor-pointer items-start gap-2 text-[12.5px]">
+                <input type="checkbox" className="accent-accent mt-1" checked={withVision} disabled={active} onChange={(e) => setWithVision(e.target.checked)} />
+                <span>{tr('مع قراءة الصور والورق')} <span dir="ltr">(+{gb(m.vision.size)})</span></span>
+              </label>
+            )}
+            {m.vision && !mine && have && !sees && (
+              <button type="button" className="ft-btn" disabled={active || !ft} onClick={() => void start(visionId(m.id))}>
+                <Download size={14} />
+                {tr('أضف قراءة الصور')} <span dir="ltr">(+{gb(m.vision.size)})</span>
+              </button>
+            )}
+            {m.vision && <p className="text-faint text-[12px]">{sees ? tr('يقرأ الصور والورق على جهازك.') : ''} {tr('يقرأ خط اليد الإنجليزي جيداً، أما العربي فضعيف.')}</p>}
             {mine ? (
               <div className="mt-auto flex flex-col gap-1.5">
                 <progress value={d.done} max={d.total} className="ft-progress" aria-label={tr('التنزيل')} />

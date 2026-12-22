@@ -1,121 +1,110 @@
-/** الجولة التعريفية: تمرّ على أقسام البرنامج واحداً واحداً، تفتح كل قسم وتؤشر عليه بالقائمة. تُتخطى بأي وقت وتُعاد من الإعدادات. */
-import { useEffect, useLayoutEffect, useState } from 'react';
-import { createPortal } from 'react-dom';
+/**
+ * الجولة التعريفية: شريط أسفل النافذة يأخذ مكانه من التخطيط نفسه، فالصفحة التي نشرحها تبقى ظاهرة كاملة
+ * بلا تعتيم ولا شيء فوقها. تُتخطى في أي وقت وتُعاد من الإعدادات.
+ */
+import { useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { useVisiblePages } from '@/components/layout/SideNav';
-import { lang, tr } from '@/lib/i18n';
+import { k, lang, tr } from '@/lib/i18n';
 import { useAppStore, type Page } from '@/store/useAppStore';
 import { useLifeStore } from '@/store/useLifeStore';
 import { useUiStore } from '@/store/useUiStore';
 
-const k = (ar: string) => ar;
-const TEXT: Partial<Record<Page, string>> = {
-  timer: k('المؤقت: اختر مدة التركيز من «مدة التركيز» وابدأ بزر التشغيل أو بالمسافة. التايملاين في الأسفل يعرض يومك كاملاً: التركيز والراحات واللعب والنوم.'),
-  tasks: k('المهام: أضف مهامك واسحبها لترتيبها، واختر لون كل مهمة من النقطة التي بجانبها فيظهر لونها في التايملاين.'),
-  daily: k('يومي: اختر نوع يومك (عمل، دراسة، راحة، نوم…) فتظهر لك مهام تناسبه.'),
-  plan: k('خطة اليوم: يحسب لك متى تنتهي من مهامك مع الراحات والنوم.'),
-  assistant: k('المساعد: اطلب منه بكلامك أن يرتّب يومك أو يضيف مهاماً أو يلوّنها. يعمل على جهازك بعد تنزيل موديل يناسب جهازك.'),
-  me: k('أنت: الماء والنوم والوزن والعادات اليومية.'),
-  faith: k('ديني: أوقات الصلاة والأذان، والمصحف مع تظليل الآية التي يتلوها القارئ، والأذكار والتسبيح.'),
-  calm: k('الهدوء: تمارين تنفّس وأصوات هادئة ومذكّرات لحظات التعب.'),
-  rewards: k('الجوائز: التركيز يعطيك نقاطاً تشتري بها وقت لعب وأصواتاً وأشكالاً للبرنامج.'),
-  leaderboard: k('المتصدرون: اختياري تماماً، ولا يُرسل إلا اسمك ودولتك ونقاطك وصورتك (وتستطيع إخفاء الصورة).'),
-  reports: k('التقارير: كم ركّزت هذا الأسبوع، وأين ذهب وقتك.'),
-  album: k('الألبوم: صور مشاريعك قبل وبعد، مع ملاحظة لكل صورة، وزر «اكتمل المشروع».'),
-  notebook: k('دفترك: صفحة لكل يوم تكتب فيها وترسم وتضيف صوراً، ولا تغادر جهازك.'),
-  paper: k('الورقة: صوّر ورقة مهامك المكتوبة بيدك فتتحول إلى أهداف تعدّلها وتعلّمها.'),
-  transfer: k('النقل: اربط هاتفك بالبرنامج أو انقل بياناتك إلى جهاز آخر.'),
+/** لكل قسم: ما هو، ثم خطوات قصيرة بالترتيب */
+const TEXT: Partial<Record<Page, [what: string, ...how: string[]]>> = {
+  timer: [k('هنا تركّز على مهمة واحدة.'), k('اختر مدة التركيز'), k('اضغط «ابدأ» أو زر المسافة'), k('تابع يومك في الشريط الزمني بالأسفل')],
+  tasks: [k('هنا كل ما عليك إنجازه.'), k('بدّل المساحة من أعلى النافذة: دراسة، عمل، يومك…'), k('أضف مهمة أو اختر قالباً جاهزاً'), k('افتح «المشاريع» لترى ملف كل مشروع وصورته وتعديلات العميل')],
+  daily: [k('هنا مهام يومك العامة.'), k('أضف مهمة أو اختر من المقترح'), k('إن شئت حدّد نوع يومك، وهو اختياري')],
+  money: [k('هنا ما وصلك وما تنتظره وما صرفته.'), k('أضف جهة العمل ومتى تدفع'), k('سجّل الدخل أو المصروف'), k('أنشئ فاتورة PDF أو نصاً جاهزاً للنسخ')],
+  notes: [k('هنا ما تخاف أن تنساه: رقم أو عنوان أو فكرة.'), k('أضف ملاحظة'), k('انسخها بضغطة واحدة')],
+  plan: [k('هنا جدول يومك بالساعات.'), k('أضف ما ستفعله ووقته وأيقونته'), k('ما يتأخر يزيح ما بعده تلقائياً')],
+  assistant: [k('هنا تطلب بكلامك، والبرنامج ينفّذ.'), k('نزّل موديلاً يناسب جهازك'), k('اكتب مثلاً: «أضف شراء مايك إلى المهام»'), k('كل ما نُفّذ فعلاً يظهر بعلامة ✓')],
+  notebook: [k('هنا لوحك الخاص المفتوح.'), k('اكتب وارسم وأضف صوراً في أي مكان'), k('اسحب المساحة الفارغة للتحريك'), k('Ctrl مع عجلة الماوس للتقريب')],
+  transfer: [k('هنا تربط هاتفك بالحاسوب.'), k('امسح الرمز بكاميرا الهاتف'), k('انقل الصور والملفات بينهما')],
+  rewards: [k('هنا تصرف ما كسبته بالتركيز.'), k('حدّد جائزة وعدد جلساتها'), k('خزّن الجائزة لوقت لاحق، أو اجعلها تتجدد')],
+  games: [k('هنا ألعابك.'), k('أضف لعبة أو دع البرنامج يجدها'), k('اجعلها جائزة تفتح بعد التركيز')],
+  achievements: [k('هنا أوسمتك.'), k('كل وسام يفتح من عملك الحقيقي'), k('اضغط الوسام لترى ما بقي له')],
+  leaderboard: [k('هنا ترتيبك بين المستخدمين، والمشاركة اختيارية.'), k('أكمل تحديات الأسبوع'), k('ارتقِ من مستوى إلى مستوى')],
+  reports: [k('هنا ترى أين ذهب وقتك.'), k('قارن أيام الأسبوع'), k('اعرف أكثر وقت تركّز فيه')],
+  album: [k('هنا رفّ كتب: كل مشروع كتاب.'), k('افتح الكتاب وأضف صور قبل وبعد'), k('اكتب ملاحظاتك في صفحاته'), k('اضغط «اكتمل المشروع» عند الانتهاء')],
+  paper: [k('هنا تتحول ورقتك المكتوبة إلى مهام.'), k('اختر أين تذهب: اليوم أو الأسبوع أو مشروع'), k('صوّر الورقة'), k('راجع النص ثم أضفه')],
+  me: [k('هنا صحتك وعاداتك.'), k('سجّل الماء والطعام والنوم'), k('أضف عاداتك، أو عادة تريد تركها'), k('افتح «التقارير» لترى ما تحسّن')],
+  calm: [k('هنا تهدأ حين يضيق الوقت.'), k('اختر شعورك الآن'), k('جرّب تمرين التنفس'), k('اكتب ما يشغلك واحفظه أو امسحه')],
+  faith: [k('هنا مواقيت الصلاة والقرآن والأذكار.'), k('اختر مدينتك وصوت الأذان'), k('اختر باب الذكر أو ابحث فيه'), k('افتح المصحف بملء النافذة')],
 };
 
 export function AppTour() {
   const onboarded = useLifeStore((s) => s.onboarded);
-  const { toured, touring, zoom, set } = useUiStore();
+  const { toured, touring, set } = useUiStore();
   const go = useAppStore((s) => s.go);
   const visible = useVisiblePages();
   const steps: (Page | 'start' | 'end')[] = ['start', ...visible.map((v) => v.id).filter((id) => TEXT[id]), 'end'];
   const [i, setI] = useState(0);
-  const [box, setBox] = useState<DOMRect | null>(null);
   const open = onboarded && (touring || !toured);
   const step = steps[Math.min(i, steps.length - 1)];
-  const label = visible.find((v) => v.id === step)?.label;
+  const last = i >= steps.length - 1;
 
   useEffect(() => {
-    if (open && step !== 'start' && step !== 'end') go(step);
-  }, [open, step, go]);
-  useLayoutEffect(() => {
     if (!open) return;
-    const measure = () => setBox(step === 'start' || step === 'end' ? null : (document.querySelector(`[data-tour="${step}"]`)?.getBoundingClientRect() ?? null));
-    measure();
-    window.addEventListener('resize', measure);
-    return () => window.removeEventListener('resize', measure);
-  }, [open, step]);
-  const close = () => (set({ toured: true, touring: false }), setI(0));
+    if (step !== 'start' && step !== 'end') go(step);
+    document.querySelector(`[data-tour="${step}"]`)?.scrollIntoView({ block: 'nearest' });
+  }, [open, step, go]);
+  const close = () => (set({ toured: true, touring: false }), setI(0), go('timer'));
+  const move = (n: number) => setI(Math.max(0, Math.min(steps.length - 1, i + n)));
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') close();
-      if (e.key === 'ArrowLeft') setI((n) => (lang === 'ar' ? Math.min(steps.length - 1, n + 1) : Math.max(0, n - 1)));
-      if (e.key === 'ArrowRight') setI((n) => (lang === 'ar' ? Math.max(0, n - 1) : Math.min(steps.length - 1, n + 1)));
+      if ((e.target as HTMLElement).closest?.('input, textarea, select')) return;
+      const forward = lang === 'ar' ? 'ArrowLeft' : 'ArrowRight';
+      if (e.key === 'Escape') (e.stopImmediatePropagation(), close());
+      else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') move(e.key === forward ? 1 : -1);
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
   });
   if (!open) return null;
 
-  // الإحداثيات تأتي مكبّرة بحجم الواجهة، والعناصر الثابتة تتكبّر مرة ثانية
-  const z = zoom || 1;
-  const ring = box && { left: box.left / z - 4, top: box.top / z - 4, width: box.width / z + 8, height: box.height / z + 8 };
-  const last = i >= steps.length - 1;
+  const [what, ...how] =
+    step === 'start'
+      ? [tr('جولة قصيرة، أقل من دقيقة.'), tr('سنفتح كل قسم أمامك'), tr('اقرأ الشرح هنا في الأسفل'), tr('تنقّل بالأزرار أو بالأسهم')]
+      : step === 'end'
+        ? [tr('هذا كل شيء. بالتوفيق!'), tr('تستطيع إعادة الجولة من الإعدادات متى شئت')]
+        : TEXT[step]!.map((t) => tr(t));
+  const title = step === 'start' ? tr('أهلاً بك في فريم تايمر') : step === 'end' ? tr('انتهت الجولة') : tr(visible.find((v) => v.id === step)?.label ?? '');
   const Back = lang === 'ar' ? ChevronRight : ChevronLeft;
   const Next = lang === 'ar' ? ChevronLeft : ChevronRight;
 
-  // على مستوى body حتى تبقى فوق أي نافذة أخرى مفتوحة
-  return createPortal(
-    <div className="fixed inset-0 z-[300]" role="dialog" aria-modal="true" aria-label={tr('جولة في البرنامج')}>
-      {ring ? (
-        <div className="ring-accent pointer-events-none fixed rounded-xl ring-2 transition-all duration-300" style={{ ...ring, boxShadow: '0 0 0 9999px rgba(0,0,0,.55)' }} />
-      ) : (
-        <div className="fixed inset-0 bg-black/55" />
-      )}
-      <div
-        className="ft-glass bg-elevated! fixed flex w-[min(420px,90vw)] flex-col gap-3 p-5 shadow-2xl"
-        style={
-          ring
-            ? { top: Math.max(12, Math.min(ring.top - 8, window.innerHeight / z - 280)), ...(lang === 'ar' ? { right: window.innerWidth / z - ring.left + 16 } : { left: ring.left + ring.width + 16 }) }
-            : { top: '50%', left: '50%', transform: 'translate(-50%,-50%)' }
-        }
-      >
-        <div className="flex items-center gap-2">
-          <span className="text-faint ft-mono text-[12px]">
-            {i + 1} / {steps.length}
-          </span>
-          <span className="flex-1" />
-          <button type="button" className="ft-btn ft-btn-ghost h-7! px-2! text-[12px]" onClick={close}>
-            <X size={13} />
+  return (
+    <section className="border-accent bg-elevated z-40 flex shrink-0 items-center gap-5 border-t-2 px-5 py-3" role="region" aria-label={tr('جولة في البرنامج')} aria-live="polite">
+      <div className="flex w-56 shrink-0 flex-col">
+        <span className="text-faint ft-mono text-[11.5px]" dir="ltr">{i + 1} / {steps.length}</span>
+        <h2 className="text-accent text-[17px] font-semibold">{title}</h2>
+        <p className="text-[13.5px] leading-snug">{what}</p>
+      </div>
+      <ol key={step} className="ft-stagger flex min-w-0 flex-1 flex-wrap items-center gap-x-5 gap-y-1.5">
+        {how.map((t, n) => (
+          <li key={t} className="flex items-center gap-2 text-[13.5px]">
+            <span className="bg-accent-soft text-accent ft-mono grid h-6 w-6 shrink-0 place-items-center rounded-full text-[12px]">{n + 1}</span>
+            {t}
+          </li>
+        ))}
+      </ol>
+      <div className="flex shrink-0 items-center gap-2">
+        {!last && (
+          <button type="button" className="ft-btn ft-btn-ghost text-muted" onClick={close}>
+            <X size={14} />
             {tr('تخطَّ الجولة')}
           </button>
-        </div>
-        <h2 className="text-[17px] font-semibold">{step === 'start' ? tr('أهلاً بك في فريم تايمر') : step === 'end' ? tr('انتهت الجولة') : tr(label ?? '')}</h2>
-        <p className="text-muted text-[13.5px] leading-relaxed">
-          {step === 'start'
-            ? tr('جولة قصيرة تعرّفك على أقسام البرنامج، أقل من دقيقة. تستطيع تخطيها في أي وقت، والتنقل بالأسهم.')
-            : step === 'end'
-              ? tr('هذا كل شيء. تستطيع إعادة الجولة من الإعدادات متى شئت. بالتوفيق!')
-              : tr(TEXT[step] ?? '')}
-        </p>
-        <div className="flex items-center gap-2">
-          <button type="button" className="ft-btn" disabled={i === 0} onClick={() => setI(i - 1)}>
-            <Back size={15} />
-            {tr('السابق')}
-          </button>
-          <span className="flex-1" />
-          <button type="button" className="ft-btn ft-btn-primary" onClick={() => (last ? close() : setI(i + 1))}>
-            {last ? tr('ابدأ') : tr('التالي')}
-            {!last && <Next size={15} />}
-          </button>
-        </div>
+        )}
+        <button type="button" className="ft-btn" disabled={i === 0} onClick={() => move(-1)}>
+          <Back size={15} />
+          {tr('السابق')}
+        </button>
+        <button type="button" className="ft-btn ft-btn-primary" onClick={() => (last ? close() : move(1))}>
+          {last ? tr('ابدأ') : tr('التالي')}
+          {!last && <Next size={15} />}
+        </button>
       </div>
-    </div>,
-    document.body,
+    </section>
   );
 }

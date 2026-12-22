@@ -134,7 +134,7 @@ const api: FrameTimerAPI = {
   },
   paper: {
     available: () => ipcRenderer.invoke(IPC.paperAvailable),
-    read: (jpeg, glossary) => ipcRenderer.invoke(IPC.paperRead, jpeg, glossary),
+    read: (jpeg, glossary, mode, tiles) => ipcRenderer.invoke(IPC.paperRead, jpeg, glossary, mode, tiles),
     saveImage: (id, jpeg) => ipcRenderer.invoke(IPC.paperSaveImage, id, jpeg),
     loadImage: (filePath) => ipcRenderer.invoke(IPC.paperLoadImage, filePath),
     learn: (doc) => ipcRenderer.invoke(IPC.paperLearn, doc),

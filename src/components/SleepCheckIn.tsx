@@ -10,11 +10,11 @@ import { useWellbeingStore } from '@/store/useWellbeingStore';
 
 const HOUR = 3_600_000;
 const PART: Record<DayPart, string> = {
-  dawn: tr('الفجر'),
-  morning: tr('الصبح'),
-  noon: tr('الظهر'),
-  evening: tr('العصر'),
-  night: tr('الليل'),
+  dawn: tr('فجراً'),
+  morning: tr('صباحاً'),
+  noon: tr('ظهراً'),
+  evening: tr('عصراً'),
+  night: tr('ليلاً'),
 };
 
 export function SleepCheckIn() {

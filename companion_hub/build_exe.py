@@ -19,7 +19,7 @@ if __name__ == "__main__":
             str(HERE / "server.py"), "--noconfirm", "--clean", "--console", "--name", "companion_hub",
             "--distpath", str(OUT), "--workpath", work, "--specpath", work,
             "--icon", str(HERE.parent / "build" / "icon.ico"), "--paths", str(HERE),
-            "--add-data", f"{HERE / 'phone_ui.html'};.", "--add-data", f"{HERE / 'icon.png'};.",
+            "--add-data", f"{HERE / 'phone_ui.html'};.", "--add-data", f"{HERE / 'icon.png'};.", "--add-data", f"{HERE / 'lexicon.txt'};.",
             "--collect-submodules", "uvicorn", "--collect-data", "faster_whisper",
             # مكتبات CUDA حجمها أكثر من 2GB ⇒ نسخة الناس تستعمل المعالج
             "--exclude-module", "nvidia", "--exclude-module", "tkinter",

@@ -3,12 +3,11 @@
  * مكتبة الألعاب للأغلفة ومكان التشغيل فقط — ماكو زر لعب مباشر بالمكتبة.
  */
 import { useEffect, useState } from 'react';
-import { Car, Check, Clapperboard, Download, FolderOpen, Gamepad2, Gift, ImagePlus, Lock, Moon, Pencil, Play, Plus, RotateCcw, Sparkles, Square, Store, Trash2, Trophy, UtensilsCrossed, X } from 'lucide-react';
-import { Achievements } from '@/components/Achievements';
+import { Archive, Award, CalendarSync, Car, Check, Clapperboard, Gamepad2, Gift, ImagePlus, Lock, Moon, Pencil, Play, Plus, RotateCcw, Sparkles, Square, Store, Trash2, Trophy, UtensilsCrossed, X } from 'lucide-react';
+import { pickImage, saveImage } from '@/lib/pickImage';
 import { useDailyStore, type DayType } from '@/store/useDailyStore';
-import { Card, Empty, imageUrl, Modal, PageHeader, Pills, Stepper } from '@/components/ui';
-import { ft } from '@/lib/bridge';
-import { duration, nSessions, tr } from '@/lib/i18n';
+import { Empty, imageUrl, Modal, PageHeader, Pills, Stepper } from '@/components/ui';
+import { duration, nDays, nSessions, tr } from '@/lib/i18n';
 import { useAppStore } from '@/store/useAppStore';
 import { useProjectStore } from '@/store/useProjectStore';
 import { createReward, newRewardId, playMinutes, rewardProgress, useRewardStore } from '@/store/useRewardStore';
@@ -20,28 +19,29 @@ const KIND_ICON = { game: Gamepad2, rest: Moon, food: UtensilsCrossed, watch: Cl
 const KIND_LABEL: Record<RewardKind, string> = { game: tr('لعبة'), rest: tr('راحة'), food: tr('أكلة'), watch: tr('مشاهدة'), outing: tr('طلعة'), custom: tr('شي ثاني') };
 /** أفكار جاهزة: اسم ومدة بالدقائق */
 const IDEAS: Partial<Record<RewardKind, Array<[string, number]>>> = {
-  rest: [[tr('قيلولة'), 20], [tr('تمدد بدون تلفون'), 30], [tr('حمام دافي طويل'), 40], [tr('نومة بلا منبه'), 480]],
-  food: [[tr('أكلتك المفضلة'), 60], [tr('حلويات من برة'), 30], [tr('قهوة بمكان حلو'), 45], [tr('جاي وكعك'), 20]],
-  watch: [[tr('حلقة مسلسل'), 50], [tr('فلم'), 120], [tr('يوتيوب بدون ذنب'), 40], [tr('مباراة'), 110]],
-  outing: [[tr('طلعة ويا صديق'), 180], [tr('تمشية'), 40], [tr('فرّة بالسيارة'), 60], [tr('زيارة الأهل'), 120]],
-  custom: [[tr('شي تشتريه لنفسك'), 60], [tr('رسم أو رياضة'), 60], [tr('يوم بدون شغل'), 600]],
+  rest: [[tr('قيلولة'), 20], [tr('تمدد بدون تلفون'), 30], [tr('حمام دافي طويل'), 40], [tr('نومة بلا منبه'), 480], [tr('استرخاء مع موسيقى هادئة'), 30], [tr('جلسة في الشمس'), 20], [tr('تدليك أو كمّادة دافئة'), 30], [tr('ساعة بلا شاشات'), 60], [tr('قراءة في السرير'), 45]],
+  food: [[tr('أكلتك المفضلة'), 60], [tr('حلويات من برة'), 30], [tr('قهوة بمكان حلو'), 45], [tr('جاي وكعك'), 20], [tr('عشاء من مطعمك المفضل'), 90], [tr('مثلجات'), 20], [tr('عصير طازج'), 15], [tr('فطور متأخر على مهل'), 60], [tr('طبق جديد تجرّبه'), 75], [tr('شواء مع العائلة'), 180]],
+  watch: [[tr('حلقة مسلسل'), 50], [tr('فلم'), 120], [tr('يوتيوب بدون ذنب'), 40], [tr('مباراة'), 110], [tr('وثائقي'), 60], [tr('سهرة أفلام'), 240], [tr('حلقتان متتاليتان'), 100], [tr('عرض كوميدي'), 60], [tr('أنمي'), 45]],
+  outing: [[tr('طلعة ويا صديق'), 180], [tr('تمشية'), 40], [tr('فرّة بالسيارة'), 60], [tr('زيارة الأهل'), 120], [tr('سينما مع الأصدقاء'), 180], [tr('نزهة في حديقة'), 90], [tr('جولة تصوير'), 120], [tr('سباحة أو نادٍ رياضي'), 90], [tr('رحلة قصيرة خارج المدينة'), 480], [tr('جولة في السوق'), 90]],
+  custom: [[tr('شي تشتريه لنفسك'), 60], [tr('رسم أو رياضة'), 60], [tr('يوم بدون شغل'), 600], [tr('كتاب جديد'), 60], [tr('أداة أو إضافة للمونتاج'), 60], [tr('قطعة لمكتبك'), 60], [tr('عطر أو ملابس'), 60], [tr('هواية أجّلتها'), 90], [tr('اتصال طويل بصديق'), 45], [tr('هدية لشخص تحبه'), 60], [tr('ترتيب ركنك المفضل'), 45]],
 };
 
 /** جوائز تناسب نوع اليوم: النوع، الاسم، الدقائق، الجلسات */
 const FOR_DAY: Record<DayType, Array<[RewardKind, string, number, number]>> = {
-  work: [['watch', tr('حلقة مسلسل'), 50, 4], ['food', tr('قهوة بمكان حلو'), 45, 3], ['outing', tr('تمشية'), 40, 2]],
-  busy: [['rest', tr('تمدد بدون تلفون'), 30, 3], ['food', tr('أكلتك المفضلة'), 60, 5], ['rest', tr('حمام دافي طويل'), 40, 4]],
-  freelance: [['custom', tr('شي تشتريه لنفسك'), 60, 10], ['outing', tr('طلعة ويا صديق'), 180, 8], ['watch', tr('فلم'), 120, 6]],
-  study: [['outing', tr('تمشية'), 40, 2], ['watch', tr('يوتيوب بدون ذنب'), 40, 3], ['custom', tr('رسم أو رياضة'), 60, 4]],
-  rest: [['watch', tr('فلم'), 120, 1], ['outing', tr('زيارة الأهل'), 120, 1], ['food', tr('حلويات من برة'), 30, 1]],
+  work: [['food', tr('مثلجات'), 20, 2], ['custom', tr('هواية أجّلتها'), 90, 5], ['watch', tr('حلقة مسلسل'), 50, 4], ['food', tr('قهوة بمكان حلو'), 45, 3], ['outing', tr('تمشية'), 40, 2]],
+  busy: [['rest', tr('ساعة بلا شاشات'), 60, 4], ['food', tr('عصير طازج'), 15, 1], ['rest', tr('تمدد بدون تلفون'), 30, 3], ['food', tr('أكلتك المفضلة'), 60, 5], ['rest', tr('حمام دافي طويل'), 40, 4]],
+  freelance: [['custom', tr('أداة أو إضافة للمونتاج'), 60, 12], ['food', tr('عشاء من مطعمك المفضل'), 90, 8], ['custom', tr('شي تشتريه لنفسك'), 60, 10], ['outing', tr('طلعة ويا صديق'), 180, 8], ['watch', tr('فلم'), 120, 6]],
+  study: [['watch', tr('أنمي'), 45, 3], ['food', tr('مثلجات'), 20, 2], ['outing', tr('تمشية'), 40, 2], ['watch', tr('يوتيوب بدون ذنب'), 40, 3], ['custom', tr('رسم أو رياضة'), 60, 4]],
+  rest: [['outing', tr('نزهة في حديقة'), 90, 1], ['watch', tr('فلم'), 120, 1], ['outing', tr('زيارة الأهل'), 120, 1], ['food', tr('حلويات من برة'), 30, 1]],
   sleep: [['rest', tr('نومة بلا منبه'), 480, 2], ['rest', tr('حمام دافي طويل'), 40, 1], ['rest', tr('قيلولة'), 20, 1]],
   custom: [['food', tr('جاي وكعك'), 20, 1], ['outing', tr('فرّة بالسيارة'), 60, 4], ['watch', tr('مباراة'), 110, 4]],
 };
 
 function Cover({ reward, game, className = '' }: { reward: Reward; game?: Game; className?: string }) {
   const Icon = KIND_ICON[reward.kind];
-  return game?.cover ? (
-    <img src={imageUrl(game.cover)} alt="" className={`object-cover ${className}`} draggable={false} />
+  const image = reward.image ?? game?.cover;
+  return image ? (
+    <img src={imageUrl(image)} alt="" className={`object-cover ${className}`} draggable={false} />
   ) : (
     <span className={`bg-accent-soft text-accent grid place-items-center ${className}`}>
       <Icon size={34} strokeWidth={1.4} />
@@ -55,12 +55,14 @@ function RewardCard({ reward, onEdit }: { reward: Reward; onEdit(): void }) {
   const game = useRewardStore((s) => s.games.find((g) => g.id === reward.gameId));
   const tasks = useTaskStore((s) => s.tasks);
   const play = useRewardStore((s) => s.play);
-  const { startPlay, saveReward } = useRewardStore.getState();
+  const { startPlay, saveReward, bank } = useRewardStore.getState();
   const project = useProjectStore((s) => (reward.goal.type === 'project' ? s.projects.find((p) => p.id === (reward.goal as { projectId: string }).projectId) : undefined));
   const { ratio, left } = rewardProgress(reward, tasks);
   const ready = !!reward.unlockedAt && !reward.claimedAt;
   const claimed = !!reward.claimedAt;
   const playing = play?.rewardId === reward.id;
+  const stored = (reward.banked ?? 0) + (reward.bankedLeft ? 1 : 0);
+  const backIn = reward.everyDays && reward.claimedAt ? Math.max(1, Math.ceil((reward.claimedAt + reward.everyDays * 86_400_000 - Date.now()) / 86_400_000)) : 0;
 
   const renew = () => saveReward({ ...reward, progress: 0, bonusMinutes: 0, unlockedAt: undefined, claimedAt: undefined, minutesLeft: undefined });
 
@@ -87,16 +89,29 @@ function RewardCard({ reward, onEdit }: { reward: Reward; onEdit(): void }) {
           <h3 className="truncate text-[14px] font-semibold">{tr(reward.title)}</h3>
           <span className="text-muted ft-mono shrink-0 text-[12px]">{duration(playMinutes(reward))}</span>
         </div>
+        {!!reward.everyDays && <span className="text-muted flex items-center gap-1.5 text-[12px]"><CalendarSync size={13} />{backIn ? tr('تعود بعد {0}', nDays(backIn)) : tr('تتجدد كل {0}', nDays(reward.everyDays))}</span>}
+        {stored > 0 && (
+          <button type="button" className="ft-btn" disabled={!!play} onClick={() => void startPlay(reward.id, true)}>
+            <Archive size={14} className="text-accent" />
+            {tr('استخدم المخزون ({0})', stored)}
+          </button>
+        )}
         {claimed ? (
+          !reward.everyDays &&
           <button type="button" className="ft-btn" onClick={renew}>
             <RotateCcw size={14} />
             {tr('جدّدها')}
           </button>
         ) : ready ? (
-          <button type="button" className="ft-btn ft-btn-primary" onClick={() => void startPlay(reward.id)} disabled={!!play}>
-            <Play size={15} />
-            {reward.kind === 'game' ? tr('العب هسه') : tr('ابدأ')}
-          </button>
+          <span className="flex gap-1.5">
+            <button type="button" className="ft-btn ft-btn-primary flex-1" onClick={() => void startPlay(reward.id)} disabled={!!play}>
+              <Play size={15} />
+              {reward.kind === 'game' ? tr('العب هسه') : tr('ابدأ')}
+            </button>
+            <button type="button" className="ft-btn ft-icon-btn" disabled={playing} title={tr('خزّنها لوقت لاحق، واكسبها مرة أخرى')} aria-label={tr('خزّنها لوقت لاحق، واكسبها مرة أخرى')} onClick={() => bank(reward.id)}>
+              <Archive size={15} />
+            </button>
+          </span>
         ) : (
           <>
             <span className="bg-hover h-1.5 overflow-hidden rounded-full">
@@ -171,6 +186,24 @@ function RewardEditor({ initial, onClose }: { initial: Reward; onClose(): void }
             </button>
           ))}
         </div>
+        <div className="flex flex-wrap items-center gap-2 text-[13.5px]">
+          <span className="flex-1">{tr('تتجدد وحدها')}</span>
+          {[0, 1, 2, 3, 5, 7].map((d) => (
+            <button key={d} type="button" className={`ft-chip ${(r.everyDays ?? 0) === d ? 'border-accent! text-fg' : ''}`} onClick={() => setR({ ...r, everyDays: d || undefined })}>
+              {d === 0 ? tr('لا') : d === 1 ? tr('كل يوم') : d === 7 ? tr('كل أسبوع') : nDays(d)}
+            </button>
+          ))}
+          <input className="ft-input h-8! w-20!" type="number" min={1} max={365} value={r.everyDays ?? ''} placeholder={tr('أيام')} aria-label={tr('تتجدد كل كم يوم؟')} onChange={(e) => setR({ ...r, everyDays: Math.min(365, Math.max(0, Math.round(+e.target.value))) || undefined })} />
+        </div>
+        <button type="button" className="ft-btn self-start" onClick={async () => {
+          const f = await pickImage();
+          const res = f && (await saveImage(f, 900));
+          if (res?.path) setR({ ...r, image: res.path });
+          else if (res) notify(res.error, 'warn');
+        }}>
+          <ImagePlus size={15} />
+          {r.image ? tr('غيّر الصورة') : tr('صورة للجائزة')}
+        </button>
         <div className="flex flex-col gap-2 border-t border-line pt-3">
           <span className="ft-section-title">{tr('تنفتح بعد')}</span>
           <Pills<'sessions' | 'project'>
@@ -233,167 +266,6 @@ function RewardEditor({ initial, onClose }: { initial: Reward; onClose(): void }
   );
 }
 
-/* ------------------------------------------------------------ مكتبة الألعاب */
-
-function GameEditor({ initial, onClose }: { initial: Game; onClose(): void }) {
-  const { saveGame, removeGame } = useRewardStore.getState();
-  const notify = useAppStore((s) => s.notify);
-  const [g, setG] = useState(initial);
-  const isNew = !useRewardStore.getState().games.some((x) => x.id === initial.id);
-
-  return (
-    <Modal label={isNew ? tr('لعبة جديدة') : g.name} onClose={onClose}>
-      <div className="flex gap-4">
-        <div className="flex w-32 shrink-0 flex-col gap-2">
-          {g.cover ? <img src={imageUrl(g.cover)} alt="" className="aspect-[3/4] w-full rounded-lg object-cover" /> : <span className="bg-well aspect-[3/4] w-full rounded-lg" />}
-          <button
-            type="button"
-            className="ft-btn h-8! text-[12px]!"
-            disabled={!ft}
-            onClick={async () => {
-              const p = await ft?.games.pickCover(g.id);
-              if (p) setG({ ...g, cover: p });
-            }}
-          >
-            <ImagePlus size={14} />
-            {tr('غلاف')}
-          </button>
-        </div>
-        <div className="flex min-w-0 flex-1 flex-col gap-3">
-          <input className="ft-input" value={g.name} placeholder={tr('اسم اللعبة')} onChange={(e) => setG({ ...g, name: e.target.value })} aria-label={tr('اسم اللعبة')} />
-          <label className="flex flex-col gap-1.5 text-[12.5px]">
-            <span className="text-muted">{tr('مكان التشغيل (ملف exe أو رابط steam://)')}</span>
-            <div className="flex gap-2">
-              <input className="ft-input ft-mono flex-1 text-[12px]!" dir="ltr" value={g.launch} onChange={(e) => setG({ ...g, launch: e.target.value })} aria-label={tr('مكان التشغيل')} />
-              <button
-                type="button"
-                className="ft-btn"
-                disabled={!ft}
-                onClick={async () => {
-                  const p = await ft?.games.pickExe();
-                  if (p) setG({ ...g, launch: p, steamAppId: undefined });
-                }}
-              >
-                {tr('اختر')}
-              </button>
-            </div>
-          </label>
-          <p className="text-faint text-[12px] leading-relaxed">{tr('اللعبة ما تشتغل من هنا. تشتغل بس من جائزة مفتوحة.')}</p>
-        </div>
-      </div>
-      <div className="mt-4 flex items-center gap-2 border-t border-line pt-3">
-        {!isNew && (
-          <button
-            type="button"
-            className="ft-btn ft-btn-ghost hover:text-danger"
-            onClick={() => {
-              removeGame(initial.id);
-              notify(tr('انحذفت «{0}»', initial.name), 'info', () => saveGame(initial));
-              onClose();
-            }}
-          >
-            <Trash2 size={14} />
-            {tr('حذف')}
-          </button>
-        )}
-        <button type="button" className="ft-btn ft-btn-ghost ms-auto" onClick={onClose}>
-          {tr('إلغاء')}
-        </button>
-        <button
-          type="button"
-          className="ft-btn ft-btn-primary"
-          disabled={!g.name.trim() || !g.launch.trim()}
-          onClick={() => {
-            saveGame({ ...g, name: g.name.trim(), launch: g.launch.trim() });
-            onClose();
-          }}
-        >
-          <Check size={15} />
-          {tr('حفظ')}
-        </button>
-      </div>
-    </Modal>
-  );
-}
-
-function SteamImport({ source, onClose }: { source: 'steam' | 'folder'; onClose(): void }) {
-  const have = useRewardStore((s) => s.games);
-  const addGames = useRewardStore((s) => s.addGames);
-  const notify = useAppStore((s) => s.notify);
-  const [found, setFound] = useState<Game[] | null>(null);
-  const [error, setError] = useState('');
-  const [picked, setPicked] = useState<Set<string>>(new Set());
-
-  useEffect(() => {
-    if (!ft) return setError(tr('هذا يشتغل بس داخل البرنامج على الويندوز.'));
-    const run = source === 'steam' ? ft.games.scanSteam() : ft.games.scanFolder();
-    void run.then((res) => {
-      if (!res) return onClose();
-      if (!res.ok) return setError(res.error ?? tr('لم أجد Steam'));
-      const fresh = (res.data ?? []).filter((g) => !have.some((h) => h.id === g.id));
-      setFound(fresh);
-      setPicked(new Set(fresh.map((g) => g.id)));
-    });
-  }, [have, source]);
-
-  const toggle = (id: string) =>
-    setPicked((s) => {
-      const n = new Set(s);
-      if (n.has(id)) n.delete(id);
-      else n.add(id);
-      return n;
-    });
-
-  return (
-    <Modal label={source === 'steam' ? tr('ألعاب ستيم') : tr('ألعاب من مجلد')} onClose={onClose} width="max-w-3xl">
-      {error ? (
-        <p className="text-muted text-[13px]">{error}</p>
-      ) : !found ? (
-        <p className="text-muted text-[13px]">{source === 'steam' ? tr('نبحث في مكتبات Steam على كل الأقراص…') : tr('نقرأ المجلد…')}</p>
-      ) : !found.length ? (
-        <p className="text-muted text-[13px]">{tr('كل ألعابك مضافة.')}</p>
-      ) : (
-        <div className="flex flex-col gap-3">
-          <ul className="grid max-h-[55vh] grid-cols-5 gap-2.5 overflow-y-auto p-0.5">
-            {found.map((g) => (
-              <li key={g.id}>
-                <button type="button" onClick={() => toggle(g.id)} aria-pressed={picked.has(g.id)} className={`relative flex w-full flex-col gap-1 rounded-lg p-1 text-start ${picked.has(g.id) ? 'ring-accent ring-2' : 'opacity-60'}`}>
-                  {g.cover ? <img src={imageUrl(g.cover)} alt="" className="aspect-[3/4] w-full rounded-md object-cover" loading="lazy" /> : <span className="bg-well grid aspect-[3/4] w-full place-items-center rounded-md"><Gamepad2 size={22} className="text-faint" /></span>}
-                  <span className="line-clamp-2 text-[11.5px]">{g.name}</span>
-                  {picked.has(g.id) && (
-                    <span className="bg-accent text-accent-fg absolute top-2 end-2 grid h-5 w-5 place-items-center rounded-full">
-                      <Check size={12} strokeWidth={3} />
-                    </span>
-                  )}
-                </button>
-              </li>
-            ))}
-          </ul>
-          <div className="flex items-center gap-2 border-t border-line pt-3">
-            <span className="text-muted text-[12.5px]">{tr('اخترت {0} من {1}', picked.size, found.length)}</span>
-            <button type="button" className="ft-btn ft-btn-ghost ms-auto" onClick={onClose}>
-              {tr('إلغاء')}
-            </button>
-            <button
-              type="button"
-              className="ft-btn ft-btn-primary"
-              disabled={!picked.size}
-              onClick={() => {
-                const n = addGames(found.filter((g) => picked.has(g.id)));
-                notify(tr('انضافت {0} لعبة', n), 'ok');
-                onClose();
-              }}
-            >
-              <Download size={15} />
-              {tr('أضف')}
-            </button>
-          </div>
-        </div>
-      )}
-    </Modal>
-  );
-}
-
 /* ------------------------------------------------------------ الصفحة */
 
 export function RewardsPage() {
@@ -403,8 +275,7 @@ export function RewardsPage() {
   const openModal = useAppStore((s) => s.openModal);
   const day = useDailyStore((s) => s.type);
   const [editReward, setEditReward] = useState<Reward | null>(null);
-  const [editGame, setEditGame] = useState<Game | null>(null);
-  const [steam, setSteam] = useState<'steam' | 'folder' | false>(false);
+  const go = useAppStore((s) => s.go);
 
   const hero = rewards.filter((r) => !r.claimedAt).sort((a, b) => rewardProgress(b, tasks).ratio - rewardProgress(a, tasks).ratio)[0];
   const heroGame = games.find((g) => g.id === hero?.gameId);
@@ -413,6 +284,14 @@ export function RewardsPage() {
   return (
     <div className="ft-page flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
       <PageHeader title={tr('الجوائز')} subtitle={tr('اشتغل، افتح الجائزة، والعب بدون ذنب')}>
+        <button type="button" className="ft-btn" onClick={() => go('achievements')}>
+          <Award size={15} className="text-accent" />
+          {tr('الإنجازات')}
+        </button>
+        <button type="button" className="ft-btn" onClick={() => go('games')}>
+          <Gamepad2 size={15} className="text-accent" />
+          {tr('ألعابي')}
+        </button>
         <button type="button" className="ft-btn" onClick={() => openModal('shop')}>
           <Store size={15} className="text-accent" />
           {tr('متجر النقاط')}
@@ -487,48 +366,7 @@ export function RewardsPage() {
         )}
       </section>
 
-      <Achievements />
-
-      <section aria-label={tr('مكتبة الألعاب')} className="flex flex-col gap-2.5">
-        <div className="flex items-center gap-2">
-          <span className="ft-section-title flex-1">{tr('مكتبة الألعاب')}</span>
-          <button type="button" className="ft-btn h-8! text-[12.5px]!" onClick={() => setSteam('steam')}>
-            <Download size={14} />
-            {tr('من ستيم')}
-          </button>
-          <button type="button" className="ft-btn h-8! text-[12.5px]!" onClick={() => setSteam('folder')} title={tr('لألعاب خارج ستيم: اختر المجلد الذي فيه ألعابك')}>
-            <FolderOpen size={14} />
-            {tr('من مجلد')}
-          </button>
-          <button type="button" className="ft-btn h-8! text-[12.5px]!" onClick={() => setEditGame({ id: `game_${Date.now().toString(36)}`, name: '', launch: '' })}>
-            <Plus size={14} />
-            {tr('لعبة')}
-          </button>
-        </div>
-        <Card>
-          <ul className="grid grid-cols-[repeat(auto-fill,minmax(96px,1fr))] gap-2.5">
-            {!games.length && <li className="text-muted col-span-full py-3 text-center text-[13px]">{tr('ماكو ألعاب. جيبها من ستيم أو ضيف لعبة بيدك. وإذا ما تلعب، الجوائز الثانية تكفي.')}</li>}
-            {games.map((g) => (
-              <li key={g.id}>
-                <button type="button" className="group flex w-full flex-col gap-1 text-start" onClick={() => setEditGame(g)} title={tr('تعديل الغلاف ومكان التشغيل')}>
-                  {g.cover ? (
-                    <img src={imageUrl(g.cover)} alt="" loading="lazy" className="aspect-[3/4] w-full rounded-md object-cover transition-transform group-hover:scale-[1.03]" />
-                  ) : (
-                    <span className="bg-well grid aspect-[3/4] w-full place-items-center rounded-md">
-                      <Gamepad2 size={20} className="text-faint" />
-                    </span>
-                  )}
-                  <span className="text-muted line-clamp-1 text-[11.5px]">{g.name}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </Card>
-      </section>
-
       {editReward && <RewardEditor initial={editReward} onClose={() => setEditReward(null)} />}
-      {editGame && <GameEditor initial={editGame} onClose={() => setEditGame(null)} />}
-      {steam && <SteamImport source={steam} onClose={() => setSteam(false)} />}
     </div>
   );
 }
@@ -569,7 +407,7 @@ export function RewardOverlays() {
   const celebrate = useRewardStore((s) => s.rewards.find((r) => r.id === s.celebrate));
   const over = useRewardStore((s) => s.rewards.find((r) => r.id === s.playOver));
   const games = useRewardStore((s) => s.games);
-  const { dismiss, startPlay } = useRewardStore.getState();
+  const { dismiss, startPlay, bank } = useRewardStore.getState();
   const go = useAppStore((s) => s.go);
 
   const r = celebrate ?? over;
@@ -594,8 +432,9 @@ export function RewardOverlays() {
                 <h2 className="text-[22px] font-semibold">{tr(r.title)}</h2>
                 <p className="text-muted text-[13.5px]">{tr('{0} إلك، بدون ذنب. استاهلتها.', duration(playMinutes(r)))}</p>
                 <div className="flex w-full gap-2">
-                  <button type="button" className="ft-btn flex-1" onClick={dismiss}>
-                    {tr('بعدين')}
+                  <button type="button" className="ft-btn flex-1" onClick={() => (bank(r.id), dismiss())}>
+                    <Archive size={15} />
+                    {tr('خزّنها لوقت لاحق')}
                   </button>
                   <button type="button" className="ft-btn ft-btn-primary flex-1" onClick={() => void startPlay(r.id)}>
                     <Play size={15} />

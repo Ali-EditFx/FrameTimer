@@ -1,7 +1,7 @@
 {
   "name": "frametimer",
   "productName": "FrameTimer",
-  "version": "0.4.0",
+  "version": "0.6.2",
   "description": "فريم تايمر — بيئة تركيز ومؤقت بومودورو وإدارة مهام للممنتجين",
   "author": "Ali Faris",
   "main": "dist-electron/main.js",

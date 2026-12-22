@@ -9,7 +9,7 @@ if (out.startsWith(root + sep)) throw new Error('المجلد لازم يكون 
 
 const TAKE = ['src', 'electron', 'scripts', 'public', 'companion_hub', 'build', 'docs', 'tools', 'index.html', 'package.json', 'package-lock.json', 'tsconfig.json', 'tsconfig.node.json', 'vite.config.mts', '.gitignore', 'LICENSE', 'README.md', 'PRIVACY.md', 'FrameTimer.cmd'];
 // مسارات نسبية (بـ /) ما تنسخ أبداً
-const SKIP = [/^build\/pack(\/|$)/, /^public\/games\/./, /^public\/fonts\/nb-private(\/|$)/, /^src\/data\/fonts\/private\.json$/,/^companion_hub\/(\.venv|uploads|models|__pycache__|build|dist)(\/|$)/, /^companion_hub\/\.(phone_token|desktop_key)$/, /(^|\/)node_modules(\/|$)/, /(^|\/)\.wrangler(\/|$)/, /\.log$/, /\.spec$/];
+const SKIP = [/^docs\/plan-/, /^build\/pack(\/|$)/, /^public\/games\/./, /^public\/fonts\/nb-private(\/|$)/, /^src\/data\/fonts\/private\.json$/,/^companion_hub\/(\.venv|uploads|models|__pycache__|build|dist)(\/|$)/, /^companion_hub\/\.(phone_token|desktop_key)$/, /(^|\/)node_modules(\/|$)/, /(^|\/)\.wrangler(\/|$)/, /\.log$/, /\.spec$/];
 // ما ينطبع بأي ملف نصي بالنسخة النظيفة
 const FORBIDDEN = [/فالكون/, /falcon/i, /\bgta ?(vi|6)\b/i, /Ali\.Editor/, /(?<!alifarismuhi72)@gmail\.com/i, /larp-launcher/i, /Rw9|Kiileerrz|dralii|Rocket League/i];
 const TEXT = /\.(ts|tsx|mts|mjs|js|json|html|css|md|py|txt|ps1|cmd|toml|nsh|svg)$/i;

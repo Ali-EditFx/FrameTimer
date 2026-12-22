@@ -36,6 +36,8 @@ interface FaithState {
 
   /** رقم الآية من بداية المصحف (0..6235) */
   quranAt: number;
+  /** يفتح السورة المشغّلة ويقلب المصحف مع القارئ */
+  follow: boolean;
   reciter: string;
   /** صفحات انقرت باليوم (أرقام الصفحات) */
   pages: Record<string, number[]>;
@@ -56,7 +58,7 @@ interface FaithState {
   adhkar: Record<string, number[]>;
   remindAdhkar: boolean;
 
-  set(p: Partial<Pick<FaithState, 'enabled' | 'prayersOn' | 'place' | 'method' | 'hanafi' | 'offsets' | 'adhan' | 'adhanFile' | 'adhanVolume' | 'beforeMin' | 'reciter' | 'tasbihText' | 'tasbihTarget' | 'tasbihCount' | 'remindAdhkar' | 'quranAt'>>): void;
+  set(p: Partial<Pick<FaithState, 'enabled' | 'prayersOn' | 'place' | 'method' | 'hanafi' | 'offsets' | 'adhan' | 'adhanFile' | 'adhanVolume' | 'beforeMin' | 'reciter' | 'tasbihText' | 'tasbihTarget' | 'tasbihCount' | 'remindAdhkar' | 'quranAt' | 'follow'>>): void;
   togglePrayed(id: PrayerId, date?: string): void;
   togglePage(page: number): void;
   addListened(seconds: number): void;
@@ -97,6 +99,7 @@ export const useFaithStore = create<FaithState>()(
       beforeMin: 10,
       prayed: {},
       quranAt: 0,
+      follow: true,
       reciter: 'mishary-alafasy',
       pages: {},
       listened: {},

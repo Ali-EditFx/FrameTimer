@@ -40,7 +40,7 @@ Third-party content shipped with the app keeps its own terms:
 - Adhkar (src/data/adhkar.json): from https://github.com/rn0x/Adhkar-json, text unchanged; see its licence.
 - Hisn al-Muslim (src/data/hisn.json): by Sheikh Saeed bin Ali bin Wahf Al-Qahtani, from the official site hisnmuslim.com, text unchanged.
 - Tafsir: Al-Tafsir Al-Muyassar (King Fahd Complex), fetched at run time from api.alquran.cloud, not bundled.
-- Adhan recordings (public/sounds/adhan): from Wikimedia Commons, CC0 1.0 and public domain; see public/sounds/adhan/CREDITS.txt.
+- Adhan recordings (public/sounds/adhan): Wikimedia Commons (CC0 1.0, public domain) and Freesound (CC BY 3.0, RJStefanski); see public/sounds/adhan/CREDITS.txt.
 - Notebook fonts (public/fonts/nb): each under its own licence (SIL OFL 1.1, or free fonts from arfonts.net); the licence file sits next to each font, and the list is in src/data/fonts/open.json.
 - Recitations are streamed or downloaded from mp3quran.net, not bundled.
 - AI models are downloaded by the user from Hugging Face, each under its own licence (Apache-2.0 / Gemma terms).

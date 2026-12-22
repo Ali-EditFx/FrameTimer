@@ -14,9 +14,9 @@
 
 | | |
 |---|---|
-| ![المهام · Tasks](docs/screenshots/tasks.jpg)<br>**المهام** — مهام المشروع، وعدد الجلسات لكل مهمة، وموعد الانتهاء المتوقّع.<br>*Tasks — per-project tasks, sessions per task, and a projected finish time.* | ![المساعد · Assistant](docs/screenshots/assistant.jpg)<br>**المساعد** — ذكاء اصطناعي محلي يرتّب مهامك ويتحكّم بالمؤقّت، وكلامك لا يغادر جهازك.<br>*Assistant — a local AI that plans your tasks and drives the timer. Nothing leaves your PC.* |
-| ![الجوائز · Rewards](docs/screenshots/rewards.jpg)<br>**الجوائز** — حدّد مكافأتك بنفسك، وكل جلسة تركيز تقرّبك منها.<br>*Rewards — pick your own prize; every focus session gets you closer.* | ![أنت · You](docs/screenshots/you.jpg)<br>**أنت** — الماء والطعام والعادات اليومية في مكان واحد.<br>*You — water, meals and daily habits in one place.* |
-| ![دفترك · Notebook](docs/screenshots/notebook.jpg)<br>**دفترك** — دفتر خاص للكتابة والرسم، يبقى على جهازك.<br>*Notebook — a private notebook for writing and sketching, stored on your device.* | |
+| ![المساحات · Spaces](docs/screenshots/spaces.jpg)<br>**المساحات:** مساحة لكل دور في حياتك، ولكل مساحة صفحاتها.<br>*Spaces: one space per role in your life, each with its own pages.* | ![المهام · Tasks](docs/screenshots/tasks.jpg)<br>**المهام:** مشاريع ومراحل وموعد تسليم.<br>*Tasks: projects, stages and deadlines.* |
+| ![المال · Money](docs/screenshots/money.jpg)<br>**المال:** العملاء والدخل والمصاريف والفواتير.<br>*Money: clients, income, expenses and invoices.* | ![التقارير · Reports](docs/screenshots/reports.jpg)<br>**التقارير:** إحصاءات تركيزك وتقدّمك.<br>*Reports: your focus and progress over time.* |
+| ![صحتك وعاداتك · Health & habits](docs/screenshots/me.jpg)<br>**صحتك وعاداتك:** الماء والوزن والنوم والعادات.<br>*Health & habits: water, weight, sleep and habits.* | ![الجوائز · Rewards](docs/screenshots/rewards.jpg)<br>**الجوائز:** حدّد مكافأتك، وكل جلسة تقرّبك منها.<br>*Rewards: pick a prize; every session gets you closer.* |
 
 ## التحميل والتثبيت · Download
 
@@ -36,6 +36,12 @@
 
 ## المميزات · Features
 
+- **مساحات:** مونتير، وعمل حر، وطالب، ومعلم، وغيرها. لكل مساحة مهامها والصفحات التي تختارها، و«الكل» تجمعها.
+  *Spaces: editor, freelance, student, teacher and more. Each has its own tasks and the pages you choose; "All" brings them together.*
+- **المال والفواتير:** العملاء والدخل والمصاريف، وفاتورة PDF أو نص جاهز للإرسال.
+  *Money and invoices: clients, income, expenses, and an invoice as PDF or ready-to-send text.*
+- **قراءة الورقة:** صوّر خطتك المكتوبة بخط اليد لتصبح نصاً ومهام. القراءة على الجهاز جيدة للإنجليزية وضعيفة في خط اليد العربي؛ وللعربي الأفضل Claude بحسابك.
+  *Paper reading: photograph a handwritten plan and turn it into text and tasks. On-device reading is good for English but weak for Arabic handwriting; Claude, with your own account, is better for Arabic.*
 - **مؤقّت بومودورو** مع قفل تركيز يغلق الألعاب والمواقع المشتّتة.
   *Pomodoro timer with a focus lock that blocks distracting games and sites.*
 - **مشاريع ومهام ومراحل مونتاج**، وتوقّع موعد التسليم، وتقارير.
@@ -58,15 +64,21 @@
 
 ## المساعد · Assistant
 
-لا يأتي المساعد مع البرنامج؛ تختار من صفحته أحد ثلاثة نماذج (كلها أقل من 5 GB) فيُنزَّل مرة واحدة ثم يعمل دون إنترنت.
+لا يأتي المساعد مع البرنامج؛ تختار من صفحته أحد خمسة نماذج (كلها أقل من 5 GB) فيُنزَّل مرة واحدة ثم يعمل دون إنترنت.
 
-*The assistant is not bundled. Pick one of three models (all under 5 GB) from its page; it downloads once and then works offline.*
+*The assistant is not bundled. Pick one of five models (all under 5 GB) from its page; it downloads once and then works offline.*
 
 | النموذج · Model | الحجم · Size | يناسب · Suited for |
 |---|---|---|
-| خفيف · Light | ~2.7 GB | أغلب الأجهزة (8 GB رام) · most PCs (8 GB RAM) |
+| الأصغر · Smallest | ~0.5 GB | أضعف الأجهزة، للأوامر الواضحة · very weak PCs, simple commands |
+| صغير · Tiny | ~1.3 GB | لابتوب بلا كرت شاشة · laptops without a GPU |
+| خفيف (الموصى به) · Light (recommended) | ~2.7 GB | أغلب الأجهزة (8 GB رام) · most PCs (8 GB RAM) |
 | متوسط · Medium | ~4.6 GB | كرت شاشة 6 GB فأكثر · GPU with 6 GB+ |
 | قوي · Strong | ~4.7 GB | كرت شاشة 8 GB فأكثر · GPU with 8 GB+ |
+
+قراءة الصور ملف إضافي اختياري للنموذج الخفيف (~0.7 GB).
+
+*Image reading is an optional extra file for the Light model (~0.7 GB).*
 
 ## البناء من الكود · Build from source
 
@@ -81,9 +93,9 @@ npm run dev
 
 ## الخصوصية · Privacy
 
-بياناتك تبقى على جهازك. الشيء الوحيد الذي قد يُرسَل هو بلاغ عطل لا يحوي أي معلومة شخصية، ويمكنك إيقافه. التفاصيل في [PRIVACY.md](PRIVACY.md).
+بياناتك تبقى على جهازك. توجد حالات قليلة يتصل فيها البرنامج بالإنترنت، منها عدّاد استخدام مجهول يمكنك إيقافه. القائمة الكاملة في [PRIVACY.md](PRIVACY.md).
 
-*Your data stays on your device. The only thing that may be sent is a crash report with no personal information, and you can turn it off. Details: [PRIVACY.md](PRIVACY.md).*
+*Your data stays on your device. The app goes online in a few cases, including an anonymous usage counter you can turn off. Full list: [PRIVACY.md](PRIVACY.md).*
 
 ## الترخيص · License
 

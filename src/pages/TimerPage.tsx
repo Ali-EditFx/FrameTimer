@@ -3,7 +3,7 @@
  * المهمة الحالية، أقرب جائزة، وتايملاين اليوم (متى تخلص كل مهمة).
  */
 import { useEffect, useState } from 'react';
-import { Battery, Clapperboard, Gift, Headphones, Pause, Play, Plus, RotateCcw, SkipForward, SlidersHorizontal, Wind, Zap } from 'lucide-react';
+import { Battery, Gift, Headphones, Layers, Pause, Play, Plus, RotateCcw, SkipForward, SlidersHorizontal, Wind, Zap } from 'lucide-react';
 import { BigDigits, CustomDurations, FilmStrip, PlayheadTimeline, PresetBar, QuickDurations, SmpteCounter, StatusIndicators } from '@/components/TimerDial';
 import { Card, imageUrl, Pills } from '@/components/ui';
 import { DayTimeline } from '@/components/DayTimeline';
@@ -15,33 +15,16 @@ import { clockTime, duration, nSessions, tr } from '@/lib/i18n';
 import { formatClock } from '@/lib/timeFormat';
 import { useAppStore } from '@/store/useAppStore';
 import { selectLocked, useFocusLockStore } from '@/store/useFocusLockStore';
-import { selectSpace, useProjectStore } from '@/store/useProjectStore';
+import { useProjectStore } from '@/store/useProjectStore';
+import { useSpaceStore } from '@/store/useSpaceStore';
+import { spaceName } from '@/lib/spaces';
+import { SpaceBadge } from '@/components/Spaces';
 import { playMinutes, rewardProgress, useRewardStore } from '@/store/useRewardStore';
 import { useTaskStore } from '@/store/useTaskStore';
+import { useUiStore } from '@/store/useUiStore';
 import { EXTEND_MINUTES, TIMER_PRESETS, elapsedRatio, useTimerStore } from '@/store/useTimerStore';
 import { useWellbeingStore } from '@/store/useWellbeingStore';
-import type { SpaceKind, TimerPhase } from '@/types/app';
-
-export function SpaceSwitch() {
-  const space = useProjectStore(selectSpace);
-  const setSpace = useProjectStore((s) => s.setSpace);
-  const go = useAppStore((s) => s.go);
-  return (
-    <Pills<SpaceKind>
-      label={tr('نوع الشغل')}
-      value={space}
-      onChange={(v) => {
-        if (v === space) return;
-        setSpace(v);
-        go(v === 'life' ? 'daily' : 'timer');
-      }}
-      options={[
-        { id: 'edit', label: tr('مونتاج') },
-        { id: 'life', label: tr('يومي') },
-      ]}
-    />
-  );
-}
+import type { TimerPhase } from '@/types/app';
 
 function PhasePills() {
   const mode = useTimerStore((s) => s.mode);
@@ -71,6 +54,7 @@ export function BigRing() {
   const totalMs = useTimerStore((s) => s.totalMs);
   const remainingMs = useTimerStore((s) => s.remainingMs);
   const presetId = useTimerStore((s) => s.presetId);
+  const touring = useUiStore((s) => s.touring);
   const size = 290;
   const stroke = 10;
   const r = (size - stroke) / 2 - 4;
@@ -79,7 +63,7 @@ export function BigRing() {
   const color = mode === 'focus' ? 'var(--ft-accent)' : 'var(--ft-success)';
 
   return (
-    <div className="relative" style={{ width: 'min(280px, 33vh)', aspectRatio: '1' }}>
+    <div className="relative" style={{ width: touring ? '19vh' : 'min(280px, 27vh)', aspectRatio: '1' }}>
       <svg viewBox={`0 0 ${size} ${size}`} className="absolute inset-0 h-full w-full -rotate-90" aria-hidden>
         <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--ft-border)" strokeWidth={stroke} />
         <circle
@@ -96,7 +80,7 @@ export function BigRing() {
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center gap-1">
-        <span className="ft-mono text-[clamp(44px,8vh,68px)] leading-none font-medium" dir="ltr" role="timer">
+        <span className="ft-mono text-[clamp(32px,7vh,68px)] leading-none font-medium" dir="ltr" role="timer">
           {formatClock(remainingMs)}
         </span>
         <span className="text-muted text-[13px]">
@@ -254,25 +238,36 @@ export function RewardTeaser() {
   const go = useAppStore((s) => s.go);
   const ready = rewards.find((r) => r.unlockedAt && !r.claimedAt);
   const next = ready ?? rewards.filter((r) => !r.unlockedAt).sort((a, b) => rewardProgress(b, tasks).ratio - rewardProgress(a, tasks).ratio)[0];
-  if (!next) return null;
+  if (!next)
+    return (
+      <button type="button" onClick={() => go('rewards')} className="ft-glass ft-lift flex items-center gap-3 p-3 text-start">
+        <span className="bg-accent-soft text-accent grid h-14 w-14 shrink-0 place-items-center rounded-lg">
+          <Gift size={24} />
+        </span>
+        <span className="flex flex-col gap-1">
+          <span className="text-[15px] font-semibold">{tr('اختر جائزتك القادمة')}</span>
+          <span className="text-muted text-[12.5px]">{tr('لعبة أو أكلة أو فيلم أو قيلولة، تفتحها بعد جلساتك.')}</span>
+        </span>
+      </button>
+    );
   const game = games.find((g) => g.id === next.gameId);
   const { ratio, left } = rewardProgress(next, tasks);
   return (
-    <button type="button" onClick={() => go('rewards')} className="ft-glass group flex items-center gap-3 overflow-hidden p-2.5 text-start">
+    <button type="button" onClick={() => go('rewards')} className={`ft-glass ft-lift flex items-center gap-3 overflow-hidden p-3 text-start ${ready ? 'border-accent!' : ''}`}>
       {game?.cover ? (
-        <img src={imageUrl(game.cover)} alt="" className="h-20 w-14 shrink-0 rounded-lg object-cover" />
+        <img src={imageUrl(game.cover)} alt="" className="h-24 w-[68px] shrink-0 rounded-lg object-cover" />
       ) : (
-        <span className="bg-accent-soft text-accent grid h-20 w-14 shrink-0 place-items-center rounded-lg">
-          <Gift size={22} />
+        <span className="bg-accent-soft text-accent grid h-24 w-[68px] shrink-0 place-items-center rounded-lg">
+          <Gift size={28} />
         </span>
       )}
       <span className="flex min-w-0 flex-1 flex-col gap-1.5">
-        <span className="text-muted text-[12px]">{ready ? tr('جائزتك جاهزة!') : tr('جائزتك الجاية')}</span>
-        <span className="truncate text-[14px] font-medium">
+        <span className="text-accent text-[12.5px] font-medium">{ready ? tr('جائزتك جاهزة!') : tr('جائزتك الجاية')}</span>
+        <span className="line-clamp-2 text-[16px] font-semibold">
           {tr(next.title)} · {duration(playMinutes(next))}
         </span>
-        <span className="bg-hover h-1.5 overflow-hidden rounded-full">
-          <span className="bg-accent block h-full rounded-full" style={{ width: `${ratio * 100}%` }} />
+        <span className="bg-hover h-2 overflow-hidden rounded-full">
+          <span className="bg-accent block h-full rounded-full transition-[width] duration-700" style={{ width: `${ratio * 100}%` }} />
         </span>
         <span className="text-faint text-[12px]">
           {ready ? tr('اضغط حتى تلعب') : next.goal.type === 'sessions' ? tr('باقي {0}', nSessions(left)) : tr('باقي {0} مهام بالمشروع', left)}
@@ -324,7 +319,9 @@ function Tools() {
 export function TimerPage() {
   const style = useTimerStore((s) => s.timerStyleId);
   const mode = useTimerStore((s) => s.mode);
-  const space = useProjectStore(selectSpace);
+  const spaces = useSpaceStore((s) => s.spaces);
+  const current = useSpaceStore((s) => s.current);
+  const space = spaces.find((s) => s.id === current);
 
   // اختصارات: مسافة = تشغيل/إيقاف (خارج حقول الكتابة)
   useEffect(() => {
@@ -339,12 +336,19 @@ export function TimerPage() {
   }, []);
 
   return (
-    <div className="ft-page grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_320px] grid-rows-[minmax(0,1fr)_auto] gap-4 p-4">
+    <div className="ft-page grid min-h-0 flex-1 grid-cols-[320px_minmax(0,1fr)] grid-rows-[minmax(0,1fr)_auto] gap-4 p-4">
+      {/* بجانب القائمة (يميناً بالعربي): الجائزة القادمة أولاً حتى تراها دائماً، ثم عملك، ثم الأدوات */}
+      <aside className="flex min-h-0 flex-col gap-4 overflow-y-auto *:shrink-0">
+        <RewardTeaser />
+        <NextUp />
+        <Tools />
+      </aside>
+
       <section className="ft-glass flex min-h-0 flex-col items-center justify-center-safe gap-[clamp(8px,1.8vh,20px)] overflow-y-auto p-4" aria-label={tr('المؤقت')}>
         <div className="flex w-full items-center justify-between gap-2">
           <span className="text-faint flex items-center gap-1.5 text-[12px]">
-            <Clapperboard size={13} />
-            {space === 'edit' ? tr('وضع المونتاج') : tr('وضع الحياة اليومية')}
+            {space ? <SpaceBadge space={space} size={20} /> : <Layers size={14} />}
+            {space ? spaceName(space) : tr('الكل')}
           </span>
           <MediaMode />
         </div>
@@ -370,12 +374,6 @@ export function TimerPage() {
         <Controls />
         <CurrentTask />
       </section>
-
-      <aside className="flex min-h-0 flex-col gap-4 overflow-y-auto *:shrink-0">
-        <RewardTeaser />
-        <NextUp />
-        <Tools />
-      </aside>
 
       <div className="col-span-2">
         <DayTimeline />

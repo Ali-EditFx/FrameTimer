@@ -3,8 +3,47 @@
  * السعر 0 = مجاني ومملوك دائماً (الافتراضي في كل فئة).
  * رسومات اللوغوات SVG في components/brand/LogoMarks.tsx (بنفس المعرّفات).
  */
-import type { AlarmToneId, AmbientSoundId, LogoId, ShopCategory, ShopItem, SkinId, TimerStyleId } from '@/types/app';
+import type { AlarmToneId, AmbientSoundId, EquippedItems, FrameId, LogoId, ShopCategory, ShopItem, SkinId, TimerStyleId, TitleId } from '@/types/app';
 import { tr } from '@/lib/i18n';
+
+/** [المعرّف، الاسم، السعر] */
+const TITLES: Array<[string, string, number]> = [
+  ['none', tr('بلا لقب'), 0],
+  ['starter', tr('مبتدئ مجتهد'), 10],
+  ['frame_hunter', tr('صائد الإطارات'), 20],
+  ['night_owl', tr('بومة الليل'), 30],
+  ['dawn_bird', tr('طائر الفجر'), 30],
+  ['cut_master', tr('سيّد القصّ'), 40],
+  ['colorist', tr('رسّام الألوان'), 40],
+  ['sound_whisper', tr('هامس الصوت'), 40],
+  ['focus_guard', tr('حارس التركيز'), 50],
+  ['delay_slayer', tr('قاهر التسويف'), 60],
+  ['list_tamer', tr('مروّض القوائم'), 60],
+  ['rhythm', tr('صانع الإيقاع'), 80],
+  ['time_engineer', tr('مهندس الوقت'), 100],
+  ['transition_wizard', tr('ساحر الانتقالات'), 120],
+  ['captain', tr('قبطان المشاريع'), 150],
+  ['marathon', tr('عدّاء المسافات الطويلة'), 200],
+  ['professor', tr('أستاذ المونتاج'), 300],
+  ['legend', tr('أسطورة الشريط الزمني'), 500],
+];
+const FRAMES: Array<[string, string, number, string]> = [
+  ['none', tr('بلا إطار'), 0, ''],
+  ['copper', tr('نحاسي'), 20, '#c9824f, #f0b48a, #8a4f28'],
+  ['silver', tr('فضي'), 30, '#9aa3ad, #f2f5f8, #7d8791'],
+  ['ice', tr('جليدي'), 35, '#8fd8ff, #e9f9ff, #4aa3d9'],
+  ['sunset', tr('غروب'), 45, '#ff8a5c, #ffd07a, #d9487d'],
+  ['neon', tr('نيون'), 50, '#ff4fd8, #7a5cff, #2de2ff'],
+  ['emerald', tr('زمردي'), 55, '#1f9d63, #8ff0bd, #0f6b41'],
+  ['gold', tr('ذهبي'), 90, '#c8962e, #ffe9a8, #a5731a'],
+  ['fire', tr('لهب'), 110, '#ff3b1f, #ffb52e, #b3170b'],
+  ['rainbow', tr('قوس قزح'), 160, '#ff5f5f, #ffd25f, #5fe08a, #5fb4ff, #c07bff'],
+];
+/** خلفية الإطار (فارغة = بلا إطار) */
+export const frameCss = (value: string | undefined): string | undefined => {
+  const colors = FRAMES.find(([id]) => `frame_${id}` === value)?.[3];
+  return colors ? `conic-gradient(${colors}, ${colors.split(',')[0]})` : undefined;
+};
 
 export const SHOP_ITEMS: ShopItem[] = [
   /* ---------------- السكينات ---------------- */
@@ -342,6 +381,105 @@ export const SHOP_ITEMS: ShopItem[] = [
     value: 'emerald',
     swatch: ['#0c1510', '#1a2c20', '#3fbf6f'],
   },
+  {
+    id: 'skin_ruby',
+    category: 'skin',
+    name: tr('ياقوت'),
+    description: tr('أحمر ياقوتي عميق'),
+    price: 60,
+    value: 'ruby',
+    swatch: ['#180c0f', '#2f181d', '#ff6b7d'],
+  },
+  {
+    id: 'skin_sapphire',
+    category: 'skin',
+    name: tr('ياقوت أزرق'),
+    description: tr('أزرق ملكي صافٍ'),
+    price: 60,
+    value: 'sapphire',
+    swatch: ['#0a1020', '#172241', '#6f9bff'],
+  },
+  {
+    id: 'skin_amber',
+    category: 'skin',
+    name: tr('عنبر'),
+    description: tr('ذهبي دافئ على خلفية داكنة'),
+    price: 70,
+    value: 'amber',
+    swatch: ['#16110a', '#2b2214', '#f2b134'],
+  },
+  {
+    id: 'skin_mint',
+    category: 'skin',
+    name: tr('نعناع'),
+    description: tr('أخضر فاتح منعش'),
+    price: 50,
+    value: 'mint',
+    swatch: ['#0d1513', '#1b2a26', '#7be0b8'],
+  },
+  {
+    id: 'skin_dusk',
+    category: 'skin',
+    name: tr('شفق'),
+    description: tr('بنفسجي يذوب في البرتقالي'),
+    price: 90,
+    value: 'dusk',
+    swatch: ['#17101b', '#2d2034', '#ff9a76'],
+  },
+  {
+    id: 'skin_steel',
+    category: 'skin',
+    name: tr('فولاذ'),
+    description: tr('رمادي معدني بارد'),
+    price: 45,
+    value: 'steel',
+    swatch: ['#101214', '#212529', '#a8b8c8'],
+  },
+  {
+    id: 'skin_royal',
+    category: 'skin',
+    name: tr('ملكي'),
+    description: tr('بنفسجي ملكي بلمسة ذهبية'),
+    price: 150,
+    value: 'royal',
+    swatch: ['#130f20', '#251d3d', '#e6c15a'],
+  },
+  {
+    id: 'skin_aurora',
+    category: 'skin',
+    name: tr('أضواء القطب'),
+    description: tr('أخضر مضيء على ليل أزرق'),
+    price: 130,
+    value: 'aurora',
+    swatch: ['#09131a', '#152631', '#5df2b0'],
+  },
+  {
+    id: 'skin_neon',
+    category: 'skin',
+    name: tr('نيون'),
+    description: tr('أسود مع وردي مضيء'),
+    price: 180,
+    value: 'neon',
+    swatch: ['#0b0910', '#1d1828', '#ff5fc8'],
+  },
+  {
+    id: 'skin_sky_day',
+    category: 'skin',
+    name: tr('سماء النهار'),
+    description: tr('فاتح بأزرق السماء'),
+    price: 60,
+    value: 'sky-day',
+    swatch: ['#e6eef6', '#f7fafd', '#1d62ad'],
+  },
+  {
+    id: 'skin_blossom',
+    category: 'skin',
+    name: tr('زهر اللوز'),
+    description: tr('فاتح وردي ناعم'),
+    price: 80,
+    value: 'blossom',
+    swatch: ['#f7eaee', '#fef9fa', '#a8325a'],
+  },
   /* ---------------- الأصوات والنغمات ---------------- */
   {
     id: 'alarm_cinema_bell',
@@ -471,6 +609,8 @@ export const SHOP_ITEMS: ShopItem[] = [
     price: 35,
     value: 'underwater',
   },
+  ...TITLES.map(([id, name, price]): ShopItem => ({ id: `title_${id}`, category: 'title', name, description: tr('لقب يظهر بجانب اسمك في لوحة المتصدرين على جهازك'), price, value: `title_${id}` })),
+  ...FRAMES.map(([id, name, price]): ShopItem => ({ id: `frame_${id}`, category: 'frame', name, description: tr('إطار حول صورتك في لوحة المتصدرين على جهازك'), price, value: `frame_${id}` })),
 ];
 
 export const SHOP_BY_ID: Record<string, ShopItem> = Object.fromEntries(SHOP_ITEMS.map((i) => [i.id, i]));
@@ -489,6 +629,8 @@ export const DEFAULT_EQUIPPED = {
   logo: 'timeline_blade' as LogoId,
   timerStyle: 'classic' as TimerStyleId,
   alarmTone: 'studio_bell' as AlarmToneId,
+  title: 'title_none' as TitleId,
+  frame: 'frame_none' as FrameId,
 };
 
 /** الأصوات المدفوعة (للمزامنة مع useAudioStore.unlockPremium) */
@@ -502,4 +644,9 @@ export const CATEGORY_LABEL: Record<ShopCategory, string> = {
   timer_style: tr('المؤقت'),
   alarm: tr('نغمة منبه'),
   ambient: tr('صوت محيطي'),
+  title: tr('الألقاب'),
+  frame: tr('الإطارات'),
 };
+
+/** خانة العنصر المفعّل لكل فئة. الأصوات المحيطية تُفتح فقط ولا تُفعّل */
+export const EQUIP_SLOT: Partial<Record<ShopCategory, keyof EquippedItems>> = { skin: 'skin', logo: 'logo', timer_style: 'timerStyle', alarm: 'alarmTone', title: 'title', frame: 'frame' };

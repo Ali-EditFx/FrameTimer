@@ -1,14 +1,18 @@
 /** التقارير: المجموع والأيام، أحسن ساعاتك، المراحل، التقدير مقابل الفعلي، النوم، أسباب فتح القفل، و PDF. */
 import { useMemo, useState } from 'react';
-import { FileDown, Flame, Plus } from 'lucide-react';
+import { FileDown, Flame, Plus, Sparkles } from 'lucide-react';
 import { STAGE_BY_ID } from '@/data/editorPresets';
 import { ft } from '@/lib/bridge';
 import { formatDateTime } from '@/lib/format';
 import { accuracy, bestWindow, byHour, byStage, sleepVsFocus, type SleepBand } from '@/lib/insights';
 import { reportHtml } from '@/lib/reportHtml';
 import { CountUp } from '@/components/CountUp';
+import { Ico } from '@/components/Icons';
+import { spaceName } from '@/lib/spaces';
+import { groupSum, money, summarize, useMoneyStore } from '@/store/useMoneyStore';
+import { spaceIdOf, useSpaceStore } from '@/store/useSpaceStore';
 import { Card, Modal, PageHeader, Pills, Stepper } from '@/components/ui';
-import { duration, locale, nDays, nSessions, tr } from '@/lib/i18n';
+import { duration, isRtl, locale, nDays, nSessions, nTasks, tr } from '@/lib/i18n';
 import { todayKey, useFocusStatsStore } from '@/store/storage';
 import { useAppStore } from '@/store/useAppStore';
 import { useFocusLockStore } from '@/store/useFocusLockStore';
@@ -20,8 +24,8 @@ import { useWellbeingStore } from '@/store/useWellbeingStore';
 import { useProjectStore } from '@/store/useProjectStore';
 import type { DailyFocusStat } from '@/types/app';
 
-type Range = 'day' | 'week' | 'month' | 'quarter';
-const DAYS: Record<Range, number> = { day: 1, week: 7, month: 30, quarter: 91 };
+type Range = 'day' | 'week' | 'month' | 'quarter' | 'year';
+const DAYS: Record<Range, number> = { day: 1, week: 7, month: 30, quarter: 91, year: 365 };
 const DAY_MS = 86_400_000;
 
 const keyAt = (daysAgo: number) => todayKey(new Date(Date.now() - daysAgo * DAY_MS));
@@ -56,6 +60,14 @@ function bars(daily: DailyFocusStat[], range: Range): Bar[] {
       const w = 12 - i;
       const start = parseKey(keyAt(w * 7 + 6));
       return { label: fmt(start, { day: 'numeric', month: 'numeric' }), hint: tr('أسبوع {0}', fmt(start, { day: 'numeric', month: 'short' })), minutes: sum(w * 7, w * 7 + 7) };
+    });
+  }
+  if (range === 'year') {
+    const now = new Date();
+    return Array.from({ length: 12 }, (_, i) => {
+      const d = new Date(now.getFullYear(), now.getMonth() - 11 + i, 1);
+      const month = todayKey(d).slice(0, 7);
+      return { label: fmt(d, { month: 'short' }), hint: fmt(d, { month: 'long', year: 'numeric' }), minutes: daily.filter((s) => s.date.startsWith(month)).reduce((a, s) => a + s.focusMinutes, 0) };
     });
   }
   const n = range === 'day' ? 7 : DAYS[range];
@@ -396,6 +408,35 @@ export function ReportsPage() {
   }, [daily, range]);
 
   const insights = useInsights(range);
+  const spaces = useSpaceStore((s) => s.spaces);
+  const tasks = useTaskStore((s) => s.tasks);
+  const { entries, currency } = useMoneyStore();
+  const since = parseKey(keyAt(DAYS[range] - 1)).getTime();
+  const finished = tasks.filter((t) => t.status === 'done' && (t.completedAt ?? 0) >= since);
+  const delivered = projects.filter((p) => (p.deliveredAt ?? 0) >= since);
+  const cash = summarize(entries, currency, since, Date.now());
+  const spent = groupSum(entries.filter((e) => e.type === 'out' && e.currency === currency && (e.paidAt ?? e.date) >= since), (e) => tr(e.category));
+  const bySpace = spaces
+    .map((s) => ({ s, minutes: byProject.filter(([id]) => projects.some((p) => p.id === id && spaceIdOf(p) === s.id)).reduce((a, [, m]) => a + m, 0) }))
+    .filter((x) => x.minutes > 0)
+    .sort((a, b) => b.minutes - a.minutes);
+  /** جُمل من الأرقام نفسها، بلا تخمين */
+  const summary = useMemo(() => {
+    const out: string[] = [];
+    if (!total && !finished.length) return out;
+    const days = new Map<string, number>();
+    for (const s of inRange) days.set(s.date, (days.get(s.date) ?? 0) + s.focusMinutes);
+    const top = [...days].sort((a, b) => b[1] - a[1])[0];
+    if (before > 0 && total) out.push(total >= before ? tr('ركّزت أكثر من المدة السابقة بنسبة {0}٪.', Math.round((total / before - 1) * 100)) : tr('ركّزت أقل من المدة السابقة بنسبة {0}٪.', Math.round((1 - total / before) * 100)));
+    if (range !== 'day' && top?.[1]) out.push(tr('أفضل يوم: {0}، بتركيز {1}.', parseKey(top[0]).toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' }), duration(top[1])));
+    const main = byProject[0];
+    const name = main && projects.find((p) => p.id === main[0])?.name;
+    if (name && total) out.push(tr('أكثر وقتك ذهب إلى «{0}»: {1}٪ من المجموع.', name, Math.round((main[1] / total) * 100)));
+    if (finished.length) out.push(tr('أنهيت {0}.', nTasks(finished.length)));
+    if (delivered.length) out.push(tr('سلّمت: {0}.', delivered.map((p) => p.name).join(isRtl ? '، ' : ', ')));
+    if (insights.best) out.push(tr('أفضل ساعاتك من {0} إلى {1}.', hourLabel(insights.best.from), hourLabel(insights.best.to)));
+    return out;
+  }, [inRange, total, before, byProject, finished.length, delivered.length, insights, range, projects]);
   const notify = useAppStore((s) => s.notify);
   const exportPdf = async () => {
     const i = insights;
@@ -410,11 +451,15 @@ export function ReportsPage() {
         [tr('أيام الشغل'), nDays(activeDays)],
         [tr('أحسن ساعاتك'), i.best ? tr('{0} لـ {1}', hourLabel(i.best.from), hourLabel(i.best.to)) : '—'],
       ],
+      summary,
       chart: bars(daily, range).map((b) => ({ label: b.label, value: b.minutes, text: duration(b.minutes) })),
       tables: [
+        { title: tr('حسب المساحة'), rows: bySpace.map((x) => [spaceName(x.s), duration(x.minutes)]) },
         { title: tr('حسب المشروع'), rows: byProject.map(([id, m]) => [projects.find((p) => p.id === id)?.name ?? tr('بدون مشروع'), duration(m)]) },
         { title: tr('وقت كل مرحلة'), rows: i.stages.map(([s, m]) => [STAGE_BY_ID[s].label, duration(m)]) },
         { title: tr('توقعك مقابل الواقع'), note: i.acc ? accuracyText(i.acc.ratio) : undefined, rows: (i.acc?.tasks ?? []).map((t) => [t.title, tr('توقعت {0}، أخذت {1}', nSessions(t.planned), nSessions(t.actual))]) },
+        { title: tr('المال'), rows: cash.received || cash.spent || cash.waiting ? [[tr('وصل'), money(cash.received, currency)], [tr('صُرف'), money(cash.spent, currency)], ...spent.map(([c, n]) => [`— ${c}`, money(n, currency)]), [tr('منتظر'), money(cash.waiting, currency)]] : [] },
+        { title: tr('المهام المنتهية'), rows: finished.slice(0, 40).map((t) => [t.title, projects.find((p) => p.id === t.projectId)?.name ?? '']) },
         { title: tr('النوم والتركيز'), rows: i.sleep.map((b) => [BAND_LABEL[b.band], duration(b.minutes)]) },
       ],
     });
@@ -439,6 +484,7 @@ export function ReportsPage() {
             { id: 'week', label: tr('أسبوع') },
             { id: 'month', label: tr('شهر') },
             { id: 'quarter', label: tr('3 أشهر') },
+            { id: 'year', label: tr('سنة') },
           ]}
         />
         <button type="button" className="ft-btn" onClick={() => setAdding(true)}>
@@ -458,9 +504,59 @@ export function ReportsPage() {
         <Stat label={tr('من البداية')} value={duration(allTotal)} />
       </div>
 
+      {summary.length > 0 && (
+        <section key={`s-${range}`} className="ft-glass ft-stagger flex shrink-0 flex-col gap-2 p-5" aria-label={tr('الخلاصة')}>
+          <span className="flex items-center gap-2 text-[15px] font-semibold">
+            <Sparkles size={16} className="text-accent" />
+            {tr('الخلاصة')}
+          </span>
+          <ul className="grid grid-cols-2 gap-x-8 gap-y-2 text-[14px] leading-relaxed max-[900px]:grid-cols-1">
+            {summary.map((s) => (
+              <li key={s} className="flex gap-2.5">
+                <span className="bg-accent mt-[9px] h-1.5 w-1.5 shrink-0 rounded-full" />
+                {s}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {(bySpace.length > 1 || cash.received > 0 || cash.spent > 0) && (
+        <div className="grid grid-cols-2 items-start gap-4 max-[900px]:grid-cols-1">
+          {bySpace.length > 1 && (
+            <Card>
+              <span className="ft-section-title">{tr('حسب المساحة')}</span>
+              <span className="flex h-3 gap-[2px] overflow-hidden rounded-full">
+                {bySpace.map(({ s, minutes }) => (
+                  <span key={s.id} title={`${spaceName(s)} — ${duration(minutes)}`} style={{ flex: minutes, background: s.color }} />
+                ))}
+              </span>
+              <ul className="flex flex-wrap gap-x-5 gap-y-1.5 text-[13px]">
+                {bySpace.map(({ s, minutes }) => (
+                  <li key={s.id} className="flex items-center gap-1.5">
+                    <span style={{ color: s.color }}><Ico name={s.icon} size={15} /></span>
+                    {spaceName(s)} <span className="text-muted">{duration(minutes)}</span>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
+          {(cash.received > 0 || cash.spent > 0) && (
+            <Card>
+              <span className="ft-section-title">{tr('المال')}</span>
+              <div className="grid grid-cols-2 gap-2">
+                <Stat label={tr('وصل')} value={money(cash.received, currency)} />
+                <Stat label={tr('صُرف')} value={money(cash.spent, currency)} />
+              </div>
+              {spent.length > 0 && <Meter rows={spent.slice(0, 5).map(([c, n]) => ({ key: c, label: c, value: n, text: money(n, currency) }))} />}
+            </Card>
+          )}
+        </div>
+      )}
+
       <div className="grid grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] gap-4">
         <Card>
-          <span className="ft-section-title">{range === 'quarter' ? tr('كل أسبوع') : tr('كل يوم')}</span>
+          <span className="ft-section-title">{range === 'year' ? tr('كل شهر') : range === 'quarter' ? tr('كل أسبوع') : tr('كل يوم')}</span>
           <BarChart key={range} data={bars(daily, range)} />
           {range !== 'day' && activeDays > 0 && (
             <span className="text-muted text-[12.5px]">

@@ -1,21 +1,39 @@
 # الخصوصية · Privacy
 
-**بالعربي**
+**بالعربية**
 
-- كل بياناتك (المهام، الوقت، النقاط، الصحة، الصلاة، الصور، المحادثات ويا المساعد) تبقى على حاسبتك بس، بملف داخل `%APPDATA%\FrameTimer`.
-- المساعد يشتغل على حاسبتك بدون إنترنت. الموديل ينزل من Hugging Face مرة وحدة لما تختاره.
-- ربط التلفون يمشي على شبكة بيتك (نفس الواي فاي) وما يطلع للإنترنت.
-- الشي الوحيد اللي ممكن يطلع: **بلاغ العطل**. يحتوي اسم البرنامج ونسخته ونوع الويندوز ومكان الخطأ بالكود. ينشال منه اسمك ومسارات ملفاتك، وما بيه أي شي من بياناتك. تكدر تطفيه من الإعدادات ← حول. وكل بلاغ ينحفظ أولاً بمجلد `crashes` حتى تشوفه بعينك.
-- فحص التحديثات يسأل GitHub عن آخر نسخة بس، بدون أي معلومة عنك.
-- التلاوة تنسمع أو تنزل من mp3quran.net لما تطلبها.
-- ماكو حساب، ولا إعلانات، ولا تتبع.
+- بياناتك (المهام، والوقت، والمال، والصحة، والصلاة، والصور، والدفتر، ومحادثات المساعد) تبقى على جهازك، في المجلد `%APPDATA%\FrameTimer`.
+- لا حساب ولا إعلانات. يعمل المساعد على جهازك دون إنترنت، وربط الهاتف يمر عبر شبكة منزلك فقط.
+
+ما قد يخرج من جهازك:
+
+| ماذا | متى | كيف توقفه |
+|---|---|---|
+| **عدّاد الاستخدام المجهول:** رقم عشوائي ورقم الإصدار | مرة في اليوم، وهو مفعّل افتراضياً | الإعدادات ← حول |
+| **لوحة المتصدّرين:** الاسم والدولة والنقاط، والصورة إن لم تُخفِها | إذا انضممت إليها بنفسك فقط | غادر اللوحة فيُطلب حذف بياناتك من الخادم |
+| **قراءة الورقة بواسطة Claude:** صورة الورقة، وما صحّحته من أوراق سابقة | إذا اخترت Claude للقراءة فقط، وتُرسل إلى Anthropic عبر حسابك | اختر القراءة على جهازك |
+| **البحث عن مدينة:** اسم المدينة الذي تكتبه، إلى open-meteo.com | عند البحث | — |
+| **التلاوة ونص الآيات:** من mp3quran.net و alquran.cloud | عند طلبها | — |
+| **نموذج الذكاء:** يُنزَّل من Hugging Face | مرة واحدة عند اختياره | — |
+| **فحص التحديثات:** يسأل GitHub عن آخر إصدار | عند الفحص | — |
+
+بلاغات الأعطال تُحفظ في مجلد `crashes` على جهازك، وهذا الإصدار لا يرسلها تلقائياً.
 
 **English**
 
-- All your data stays on your PC, in `%APPDATA%\FrameTimer`.
-- The assistant runs locally. A model is downloaded from Hugging Face once, only when you choose it.
-- The phone link works over your own Wi-Fi and never goes to the internet.
-- The only thing that can leave your PC is a **crash report**: app name and version, Windows version, and where in the code the error happened. Your user name and file paths are removed, and none of your data is included. Turn it off in Settings → About. Each report is saved first in the `crashes` folder so you can read it.
-- Update checks ask GitHub for the latest version only.
-- Recitations are streamed or downloaded from mp3quran.net when you ask for them.
-- No account, no ads, no tracking.
+- Your data (tasks, time, money, health, prayer, pictures, notebook, assistant chats) stays on your PC, in `%APPDATA%\FrameTimer`.
+- No account and no ads. The assistant runs offline on your PC, and the phone link only uses your own Wi‑Fi.
+
+What can leave your PC:
+
+| What | When | How to stop it |
+|---|---|---|
+| **Anonymous usage counter:** a random number and the app version | Once a day; on by default | Settings → About |
+| **Leaderboard:** name, country, score, and your picture unless you hide it | Only if you join | Leave the board; the app asks the server to delete your entry |
+| **Reading a paper with Claude:** the page picture and your earlier corrected pages | Only if you choose Claude; sent to Anthropic through your own account | Choose on-device reading |
+| **City search:** the city name you type, to open-meteo.com | When you search | — |
+| **Recitation and verse text:** from mp3quran.net and alquran.cloud | When you ask for it | — |
+| **AI model:** downloaded from Hugging Face | Once, when you choose it | — |
+| **Update check:** asks GitHub for the latest version | On each check | — |
+
+Crash reports are saved in the `crashes` folder on your PC. This version does not send them automatically.

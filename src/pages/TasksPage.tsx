@@ -2,9 +2,14 @@
  * المهام: قائمة واحدة مرتبة، لكل مهمة عدد جلسات (عدّات) ووقت انتهاء متوقع.
  * القوالب، المشاريع، الصوت، وكل حذف يتراجع عنه.
  */
-import { useMemo, useState } from 'react';
-import { ArrowDown, ArrowUp, Check, ChevronDown, Copy, FolderPlus, LayoutTemplate, Mic, Pencil, Play, Plus, RotateCcw, Trash2 } from 'lucide-react';
-import { Card, Empty, Modal, PageHeader, Stepper } from '@/components/ui';
+import { lazy, Suspense, useMemo, useState } from 'react';
+import { ArrowDown, ArrowUp, CalendarClock, Check, ChevronDown, Copy, FolderOpen, FolderPlus, ImagePlus, Info, LayoutTemplate, Mic, PackageCheck, Pencil, Play, Plus, RotateCcw, Trash2, X } from 'lucide-react';
+import { Card, Empty, imageUrl, Modal, PageHeader, Pills, Stepper } from '@/components/ui';
+import { Ico, IconPicker } from '@/components/Icons';
+import { SpaceBadge } from '@/components/Spaces';
+import { isList, listOf, spaceName } from '@/lib/spaces';
+import { pickImage, saveImage } from '@/lib/pickImage';
+import { kindOf, shownSpaces, spaceIdOf, useSpaceStore, type Space } from '@/store/useSpaceStore';
 import { StageBadge, StageSelect } from '@/components/StageBadge';
 import { taskColor } from '@/components/DayTimeline';
 import { DictateButton, joinText } from '@/components/DictateButton';
@@ -12,31 +17,41 @@ import { ProjectDropzone } from '@/components/ProjectDropzone';
 import { DeadlineLine, DeadlinePicker } from '@/components/Deadline';
 import { useForecast } from '@/hooks/useForecast';
 import { guessStage } from '@/lib/taskTextParser';
-import { clockTime, duration, nSessions, nTasks, tr } from '@/lib/i18n';
+import { clockTime, duration, locale, nSessions, nTasks, tr } from '@/lib/i18n';
 import { useAppStore } from '@/store/useAppStore';
 import { selectActiveProject, selectSpace, useProjectStore } from '@/store/useProjectStore';
 import { sortTasks, useTaskStore } from '@/store/useTaskStore';
 import { applyTemplate, newTemplateId, useTemplateStore } from '@/store/useTemplateStore';
 import { useTimerStore } from '@/store/useTimerStore';
-import type { EditingStage, EditorTask, SpaceKind, TaskTemplate, TemplateStep } from '@/types/app';
+import type { EditingStage, EditorProject, EditorTask, SpaceKind, TaskTemplate, TemplateStep } from '@/types/app';
+
+const ProjectSheet = lazy(() => import('@/components/ProjectSheet').then((m) => ({ default: m.ProjectSheet })));
+/** المساحات المعروضة الآن (واحدة أو ما يجمعه «الكل») */
+const useShown = (): Space[] => {
+  const { spaces, current } = useSpaceStore();
+  return useMemo(() => shownSpaces({ spaces, current }), [spaces, current]);
+};
+const inSpace = (s: Space) => (p: EditorProject) => !p.archived && spaceIdOf(p) === s.id;
 
 /* ------------------------------------------------------------ المشروع */
 
-function ProjectBar() {
-  const space = useProjectStore(selectSpace);
+function ProjectBar({ onInfo }: { onInfo(id: string): void }) {
+  const shown = useShown();
   const projects = useProjectStore((s) => s.projects);
   const active = useProjectStore(selectActiveProject);
   const { setActiveProject, createProject, renameProject, removeProject, restoreProject } = useProjectStore.getState();
   const notify = useAppStore((s) => s.notify);
   const [editing, setEditing] = useState<'new' | 'rename' | null>(null);
   const [name, setName] = useState('');
-  const list = projects.filter((p) => (p.kind ?? 'edit') === space && !p.archived);
+  const [into, setInto] = useState('');
+  // المشروع الجديد يذهب إلى مساحة المفتوح، إلا إذا اخترت غيرها
+  const target = shown.find((s) => s.id === into) ?? shown.find((s) => active && s.id === spaceIdOf(active)) ?? shown[0];
 
   const submit = () => {
     const n = name.trim();
     if (!n) return;
     if (editing === 'rename' && active) renameProject(active.id, n);
-    else createProject(n, 'unknown', space);
+    else createProject(n, 'unknown', kindOf(target), target?.id);
     setEditing(null);
   };
 
@@ -59,7 +74,7 @@ function ProjectBar() {
           autoFocus
           className="ft-input w-64!"
           value={name}
-          placeholder={space === 'edit' ? tr('اسم المشروع') : tr('اسم القائمة')}
+          placeholder={tr('اسم المشروع أو القائمة')}
           onChange={(e) => setName(e.target.value)}
           onKeyDown={(e) => (e.key === 'Enter' ? submit() : e.key === 'Escape' && setEditing(null))}
         />
@@ -67,6 +82,11 @@ function ProjectBar() {
           <Check size={15} />
           {tr('حفظ')}
         </button>
+        {editing === 'new' && shown.length > 1 && (
+          <select className="ft-input w-auto!" value={target?.id} aria-label={tr('المساحة')} onChange={(e) => setInto(e.target.value)}>
+            {shown.map((s) => <option key={s.id} value={s.id}>{spaceName(s)}</option>)}
+          </select>
+        )}
         <button type="button" className="ft-btn ft-btn-ghost" onClick={() => setEditing(null)}>
           {tr('إلغاء')}
         </button>
@@ -78,11 +98,10 @@ function ProjectBar() {
     <div className="flex flex-wrap items-center gap-2">
       <select className="ft-input w-56!" value={active?.id ?? ''} aria-label={tr('المشروع')} onChange={(e) => setActiveProject(e.target.value || null)}>
         {!active && <option value="">{tr('— اختر —')}</option>}
-        {list.map((p) => (
-          <option key={p.id} value={p.id}>
-            {p.name}
-          </option>
-        ))}
+        {shown.map((s) => {
+          const options = projects.filter(inSpace(s)).map((p) => <option key={p.id} value={p.id}>{p.name}</option>);
+          return shown.length > 1 ? options.length > 0 && <optgroup key={s.id} label={spaceName(s)}>{options}</optgroup> : options;
+        })}
       </select>
       <button type="button" className="ft-btn ft-icon-btn" title={tr('جديد')} aria-label={tr('جديد')} onClick={() => (setName(''), setEditing('new'))}>
         <FolderPlus size={16} />
@@ -95,6 +114,12 @@ function ProjectBar() {
           <button type="button" className="ft-btn ft-icon-btn hover:text-danger" title={tr('حذف')} aria-label={tr('حذف')} onClick={remove}>
             <Trash2 size={15} />
           </button>
+          {!isList(active) && (
+            <button type="button" className="ft-btn" onClick={() => onInfo(active.id)}>
+              <Info size={15} className="text-accent" />
+              {tr('التفاصيل والتعديلات')}
+            </button>
+          )}
         </>
       )}
       <DeadlinePicker />
@@ -149,7 +174,7 @@ function SessionDots({ done, total }: { done: number; total: number }) {
   );
 }
 
-function TaskRow({ task, end, prev, next, space }: { task: EditorTask; end?: number; prev?: string; next?: string; space: SpaceKind }) {
+function TaskRow({ task, end, prev, next, space, slim }: { task: EditorTask; end?: number; prev?: string; next?: string; space: SpaceKind; slim?: boolean }) {
   const { updateTask, toggleDone, removeTask, moveTask, restoreTasks, setActiveTask } = useTaskStore.getState();
   const activeId = useTaskStore((s) => s.activeTaskId);
   const notify = useAppStore((s) => s.notify);
@@ -169,7 +194,14 @@ function TaskRow({ task, end, prev, next, space }: { task: EditorTask; end?: num
     if (t) updateTask(task.id, { title: t });
     setEdit(false);
   };
+  const image = async () => {
+    const f = await pickImage();
+    const res = f && (await saveImage(f));
+    if (res?.path) updateTask(task.id, { image: res.path });
+    else if (res) notify(res.error, 'warn');
+  };
   const start = () => {
+    useProjectStore.getState().setActiveProject(task.projectId);
     setActiveTask(task.id);
     const t = useTimerStore.getState();
     if (t.status !== 'running') {
@@ -192,10 +224,14 @@ function TaskRow({ task, end, prev, next, space }: { task: EditorTask; end?: num
         {done && <Check size={14} strokeWidth={2.5} />}
       </button>
 
+      {task.image ? <img src={imageUrl(task.image)} alt="" className="h-11 w-16 shrink-0 rounded-md object-cover" /> : task.icon && <Ico name={task.icon} size={18} className="text-accent" />}
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         {edit ? (
           <div className="flex items-center gap-2">
-            <input autoFocus className="ft-input h-8! flex-1" value={title} onChange={(e) => setTitle(e.target.value)} onBlur={save} onKeyDown={(e) => e.key === 'Enter' && save()} aria-label={tr('اسم المهمة')} />
+            <input autoFocus className="ft-input h-8! flex-1" value={title} onChange={(e) => setTitle(e.target.value)} onBlur={(e) => !e.currentTarget.parentElement?.contains(e.relatedTarget) && save()} onKeyDown={(e) => e.key === 'Enter' && save()} aria-label={tr('اسم المهمة')} />
+            <IconPicker value={task.icon} onChange={(icon) => updateTask(task.id, { icon })} />
+            <button type="button" className="ft-btn ft-icon-btn h-8! w-8!" title={tr('صورة للمهمة')} aria-label={tr('صورة للمهمة')} onClick={() => void image()}><ImagePlus size={14} /></button>
+            {task.image && <button type="button" className="ft-btn ft-icon-btn h-8! w-8!" aria-label={tr('أزل الصورة')} onClick={() => updateTask(task.id, { image: undefined })}><X size={14} /></button>}
             {space === 'edit' && <StageSelect className="h-8!" value={task.stage} onChange={(stage: EditingStage) => updateTask(task.id, { stage })} />}
           </div>
         ) : (
@@ -210,13 +246,14 @@ function TaskRow({ task, end, prev, next, space }: { task: EditorTask; end?: num
           </label>
           {space === 'edit' && <StageBadge stage={task.stage} compact />}
           <SessionDots done={task.doneSessions ?? 0} total={total} />
+          {(task.spentMinutes ?? 0) >= 1 && <span className="text-faint">{tr('عملت عليها {0}', duration(task.spentMinutes))}</span>}
           {end && !done && <span className="text-muted">{tr('تخلص {0}', clockTime(end))}</span>}
         </div>
       </div>
 
       {!done && (
         <>
-          <Stepper value={total} min={1} max={40} onChange={(v) => updateTask(task.id, { estimatedSessions: v })} label={tr('عدد الجلسات')} />
+          {!slim && <Stepper value={total} min={1} max={40} onChange={(v) => updateTask(task.id, { estimatedSessions: v })} label={tr('عدد الجلسات')} />}
           <span className="flex flex-col opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
             <button type="button" className="text-muted hover:text-fg h-4" aria-label={tr('لفوق')} disabled={!prev} onClick={() => prev && moveTask(task.id, prev)}>
               <ArrowUp size={14} />
@@ -297,13 +334,15 @@ function TemplateEditor({ initial, onDone }: { initial: TaskTemplate; onDone(): 
   );
 }
 
-function TemplatesModal({ projectId, space, onClose }: { projectId: string; space: SpaceKind; onClose(): void }) {
+function TemplatesModal({ projectId, space, role, onClose }: { projectId: string; space: SpaceKind; role?: string; onClose(): void }) {
   const templates = useTemplateStore((s) => s.templates);
   const { remove, restoreDefaults } = useTemplateStore.getState();
   const tasks = useTaskStore((s) => s.tasks);
   const notify = useAppStore((s) => s.notify);
   const [editing, setEditing] = useState<TaskTemplate | null>(null);
-  const list = templates.filter((t) => t.kind === space);
+  const [every, setEvery] = useState(false);
+  const fits = templates.filter((t) => t.kind === space && (!t.roles || (role && t.roles.includes(role))));
+  const list = every ? templates : fits;
   const current = sortTasks(tasks.filter((t) => t.projectId === projectId));
 
   const fromCurrent = (): TaskTemplate => ({
@@ -367,6 +406,7 @@ function TemplatesModal({ projectId, space, onClose }: { projectId: string; spac
               <Copy size={15} />
               {tr('احفظ المهام الحالية كقالب')}
             </button>
+            {fits.length < templates.length && <button type="button" className="ft-btn ft-btn-ghost" aria-pressed={every} onClick={() => setEvery(!every)}>{every ? tr('قوالب هذه المساحة') : tr('كل القوالب')}</button>}
             <button type="button" className="ft-btn ft-btn-ghost ms-auto" onClick={restoreDefaults}>
               <RotateCcw size={14} />
               {tr('رجّع القوالب الجاهزة')}
@@ -378,9 +418,103 @@ function TemplatesModal({ projectId, space, onClose }: { projectId: string; spac
   );
 }
 
+/* ------------------------------------------------------------ «الكل» والمشاريع */
+
+/** مهام كل المساحات المضمومة، مجموعة تحت مساحتها ومشروعها */
+function AllTasks({ shown, onOpen }: { shown: Space[]; onOpen(id: string): void }) {
+  const projects = useProjectStore((s) => s.projects);
+  const tasks = useTaskStore((s) => s.tasks);
+  const [folded, setFolded] = useState<string[]>([]);
+  const [text, setText] = useState('');
+  const [into, setInto] = useState(shown[0]?.id ?? '');
+  const target = shown.find((s) => s.id === into) ?? shown[0];
+  const add = () => {
+    if (!text.trim() || !target) return;
+    useTaskStore.getState().addTask({ projectId: listOf(target).id, title: text, stage: kindOf(target) === 'life' ? 'general' : guessStage(text, 'final_cut'), source: 'manual' });
+    setText('');
+  };
+  return (
+    <>
+      <div className="flex items-center gap-2">
+        <input className="ft-input h-11! flex-1 text-[14.5px]!" dir="auto" value={text} placeholder={tr('مهمة سريعة…')} aria-label={tr('مهمة جديدة')} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add()} />
+        <select className="ft-input h-11! w-40!" value={target?.id} aria-label={tr('المساحة')} onChange={(e) => setInto(e.target.value)}>
+          {shown.map((s) => <option key={s.id} value={s.id}>{spaceName(s)}</option>)}
+        </select>
+        <button type="button" className="ft-btn ft-btn-primary h-11!" disabled={!text.trim()} onClick={add}><Plus size={16} />{tr('إضافة')}</button>
+      </div>
+      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto">
+        {shown.map((s) => {
+          const groups = projects.filter(inSpace(s)).map((p) => ({ p, open: sortTasks(tasks.filter((t) => t.projectId === p.id && t.status !== 'done')) })).filter((g) => g.open.length);
+          const count = groups.reduce((a, g) => a + g.open.length, 0);
+          const fold = folded.includes(s.id);
+          return (
+            <section key={s.id} className="flex flex-col gap-2">
+              <button type="button" className="flex items-center gap-2.5 text-start" aria-expanded={!fold} onClick={() => setFolded(fold ? folded.filter((x) => x !== s.id) : [...folded, s.id])}>
+                <SpaceBadge space={s} />
+                <span className="text-[15px] font-semibold">{spaceName(s)}</span>
+                <span className="text-muted text-[12.5px]">{count ? nTasks(count) : tr('لا مهام')}</span>
+                <ChevronDown size={15} className={`text-faint transition-transform ${fold ? 'ltr:-rotate-90 rtl:rotate-90' : ''}`} />
+              </button>
+              {!fold && groups.map(({ p, open }) => (
+                <div key={p.id} className="flex flex-col gap-1.5 border-s-2 ps-3" style={{ borderColor: s.color }}>
+                  {!isList(p) && <button type="button" className="text-muted hover:text-accent self-start text-[13px]" onClick={() => onOpen(p.id)}>{p.name}</button>}
+                  <ul className="flex flex-col gap-1.5">
+                    {open.slice(0, 5).map((t) => <TaskRow key={t.id} task={t} space={kindOf(s)} slim />)}
+                  </ul>
+                  {open.length > 5 && <button type="button" className="text-accent self-start text-[12.5px] hover:underline" onClick={() => onOpen(p.id)}>{tr('و{0} أخرى', nTasks(open.length - 5))}</button>}
+                </div>
+              ))}
+            </section>
+          );
+        })}
+      </div>
+    </>
+  );
+}
+
+/** المشاريع كملفات على الطاولة: غلاف، موعد، وكم أُنجز */
+function ProjectFolders({ shown, onOpen, onInfo }: { shown: Space[]; onOpen(id: string): void; onInfo(id: string): void }) {
+  const projects = useProjectStore((s) => s.projects);
+  const tasks = useTaskStore((s) => s.tasks);
+  const list = projects.filter((p) => !p.archived && !isList(p) && shown.some((s) => s.id === spaceIdOf(p))).sort((a, b) => Number(!!a.deliveredAt) - Number(!!b.deliveredAt) || (b.lastOpenedAt ?? 0) - (a.lastOpenedAt ?? 0));
+  if (!list.length) return <Empty icon={<FolderOpen size={28} />} title={tr('لا مشاريع بعد')} text={tr('المشروع يجمع مهامه وصوره ومواعيده وتعديلات العميل في مكان واحد. أنشئ أول مشروع من زر المجلد أعلاه.')} />;
+  return (
+    <div className="ft-stagger grid min-h-0 flex-1 grid-cols-[repeat(auto-fill,minmax(210px,1fr))] content-start gap-x-5 gap-y-6 overflow-y-auto p-2">
+      {list.map((p) => {
+        const s = shown.find((x) => x.id === spaceIdOf(p))!;
+        const mine = tasks.filter((t) => t.projectId === p.id);
+        const done = mine.filter((t) => t.status === 'done').length;
+        return (
+          <article key={p.id} className="ft-folder group" style={{ '--c': p.color ?? s.color } as React.CSSProperties}>
+            <button type="button" className="ft-folder-body" onClick={() => onOpen(p.id)}>
+              <span className="ft-folder-paper">{p.cover ? <img src={imageUrl(p.cover)} alt="" /> : <Ico name={s.icon} size={34} />}</span>
+              <span className="ft-folder-front">
+                <span className="line-clamp-2 text-[14.5px] leading-snug font-semibold" dir="auto">{p.name}</span>
+                <span className="flex items-center gap-2 text-[12px] opacity-85">
+                  {p.deliveredAt ? <><PackageCheck size={13} />{tr('سُلّم')}</> : p.deadline ? <><CalendarClock size={13} />{new Date(p.deadline).toLocaleDateString(locale, { day: 'numeric', month: 'short' })}</> : null}
+                  {mine.length > 0 && <span className="ms-auto">{tr('{0} من {1}', done, mine.length)}</span>}
+                </span>
+                <span className="h-1 overflow-hidden rounded-full bg-black/20"><span className="block h-full rounded-full bg-white/90 transition-[width] duration-500" style={{ width: `${mine.length ? (done / mine.length) * 100 : 0}%` }} /></span>
+              </span>
+            </button>
+            <button type="button" className="ft-btn ft-icon-btn absolute end-2 top-5 z-10 h-8! w-8! opacity-0 group-focus-within:opacity-100 group-hover:opacity-100" title={tr('التفاصيل والتعديلات')} aria-label={tr('التفاصيل والتعديلات')} onClick={() => onInfo(p.id)}><Info size={15} /></button>
+          </article>
+        );
+      })}
+    </div>
+  );
+}
+
 /* ------------------------------------------------------------ الصفحة */
 
+type View = 'all' | 'list' | 'projects';
 export function TasksPage() {
+  const shown = useShown();
+  const all = useSpaceStore((s) => s.current === 'all') && shown.length > 1;
+  const [picked, setView] = useState<View | null>(null);
+  const view: View = picked === 'all' && !all ? 'list' : (picked ?? (all ? 'all' : 'list'));
+  const [info, setInfo] = useState<string | null>(null);
+  const openProject = (id: string) => (useProjectStore.getState().setActiveProject(id), setView('list'));
   const space = useProjectStore(selectSpace);
   const project = useProjectStore(selectActiveProject);
   const tasks = useTaskStore((s) => s.tasks);
@@ -405,7 +539,7 @@ export function TasksPage() {
       <PageHeader
         title={tr('المهام')}
         subtitle={
-          open.length ? (
+          view === 'list' && open.length ? (
             <>
               {tr('{0} · {1} · تخلص الساعة', nTasks(open.length), nSessions(f.sessions))} <span className="ft-mono text-accent">{clockTime(f.end, f.now)}</span>
               <span className="text-faint"> ({duration((f.end - f.now) / 60_000)})</span>
@@ -413,6 +547,7 @@ export function TasksPage() {
           ) : undefined
         }
       >
+        <Pills<View> label={tr('طريقة العرض')} value={view} onChange={setView} options={[...(all ? [{ id: 'all' as const, label: tr('كل المهام') }] : []), { id: 'list', label: tr('قائمة واحدة') }, { id: 'projects', label: tr('المشاريع') }]} />
         <button type="button" className="ft-btn" onClick={() => openModal('voice')}>
           <Mic size={15} className="text-accent" />
           {tr('احجي مهامك')}
@@ -425,9 +560,13 @@ export function TasksPage() {
 
       <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_300px] gap-4">
         <section className="ft-glass flex min-h-0 flex-col gap-3 p-4" aria-label={tr('قائمة المهام')}>
-          <ProjectBar />
-          <DeadlineLine />
-          {project ? (
+          <ProjectBar key={view} onInfo={setInfo} />
+          {view === 'list' && <DeadlineLine />}
+          {view === 'all' ? (
+            <AllTasks shown={shown} onOpen={openProject} />
+          ) : view === 'projects' ? (
+            <ProjectFolders shown={shown} onOpen={openProject} onInfo={setInfo} />
+          ) : project ? (
             <>
               <AddTask projectId={project.id} space={space} />
               <div className="min-h-0 flex-1 overflow-y-auto">
@@ -489,7 +628,12 @@ export function TasksPage() {
         </aside>
       </div>
 
-      {templates && project && <TemplatesModal projectId={project.id} space={space} onClose={() => setTemplates(false)} />}
+      {templates && project && <TemplatesModal projectId={project.id} space={space} role={shown.find((s) => s.id === spaceIdOf(project))?.role} onClose={() => setTemplates(false)} />}
+      {info && (
+        <Suspense fallback={null}>
+          <ProjectSheet key={info} id={info} onClose={() => setInfo(null)} />
+        </Suspense>
+      )}
     </div>
   );
 }
